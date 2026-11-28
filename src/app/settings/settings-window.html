@@ -15,15 +15,15 @@
     </ul>
     <span class="flex-1"></span>
     @if (updates.status() === 'available' || updates.status() === 'installing') {
-      <div class="mx-3 mb-0 flex flex-col gap-1.5 border border-gold bg-selected px-2.5 py-2 text-[12px]">
-        <span class="flex items-center gap-2 text-gold-soft">
-          {{ 'Version {0} is out' | tr: updates.version() ?? '' }}
-          <span class="flex-1"></span>
+      <div class="mx-3 mb-0 flex flex-col gap-1.5 border border-gold bg-selected px-2.5 py-2 text-[12px]" data-test="update-banner">
+        <!-- Russian and Ukrainian texts are longer than the sidebar: the link wraps as a whole, to the right. -->
+        <span class="flex flex-wrap items-center gap-x-2 text-gold-soft">
+          <span class="whitespace-nowrap">{{ 'Version {0} is out' | tr: updates.version() ?? '' }}</span>
           @if (updates.version(); as next) {
-            <button class="text-gold hover:text-gold-hover" (click)="openRelease(next)">{{ "What's new ↗" | tr }}</button>
+            <button class="ml-auto whitespace-nowrap text-gold hover:text-gold-hover" (click)="openRelease(next)">{{ "What's new ↗" | tr }}</button>
           }
         </span>
-        <button class="h-7 border border-gold bg-linear-to-b from-primary-from to-primary-to font-semibold text-primary-text disabled:opacity-60"
+        <button class="min-h-7 border border-gold bg-linear-to-b from-primary-from to-primary-to px-1.5 py-1 font-semibold leading-tight text-primary-text disabled:opacity-60" data-test="update-install"
           [disabled]="updates.status() === 'installing'" (click)="updates.install()">
           {{ (updates.status() === 'installing' ? 'Installing…' : updates.portable() ? 'Download' : 'Install and restart') | tr }}
         </button>
@@ -162,7 +162,7 @@
           <div class="flex max-w-xl flex-col gap-5">
             <div class="flex flex-col gap-1.5">
               <span class="text-bright">{{ 'Version' | tr }}</span>
-              <div class="flex items-center gap-3">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 whitespace-nowrap" data-test="version-row">
                 <span class="tabular-nums">{{ version() }}@if (updates.portable()) {<span class="text-muted"> · {{ 'portable' | tr }}</span>}</span>
                 @if (version()) {
                   <button class="text-gold hover:text-gold-hover" [title]="'The release page of this version on GitHub' | tr" (click)="openRelease(version())">{{ "What's new ↗" | tr }}</button>

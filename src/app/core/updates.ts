@@ -31,6 +31,18 @@ function announce(found: string): void {
   void host.showToast({ kind: 'update', version: found, installing: false });
 }
 
+/**
+ * Test instance only (`test-hooks.ts`): the banner as for `found` found on GitHub, without asking
+ * GitHub; nothing to install (`pending` stays empty, so "install" reports an error). `installed`:
+ * the banner of an installed build ("Install and restart"), as the dev build counts as portable.
+ */
+export function setTestUpdate(found: string, installed: boolean): void {
+  pending = null;
+  if (installed) portable.set(false);
+  version.set(found);
+  status.set('available');
+}
+
 /** App updates from GitHub Releases (tauri-plugin-updater; APT uses electron-updater the same way). */
 export const updates = {
   status: status.asReadonly(),

@@ -25,7 +25,10 @@ param(
   # card: with 'opposite-cursor' and a unique that has related items, they stand beside the column
   # and the card must still touch the listings (the PoE1 app's bug in 0.1.20).
   [string]$Position = '',
-  [string]$CardItem = ''
+  [string]$CardItem = '',
+  # The interface language ('en', 'uk', 'ru'; '' = the dev settings' own): the layout checks (12.)
+  # catch texts that do not fit in it.
+  [string]$Ui = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -176,6 +179,7 @@ try {
   $json.settings | Add-Member -Force -NotePropertyName hotkeys -NotePropertyValue ([pscustomobject]$hk)
   if ($Theme) { $json.settings | Add-Member -Force -NotePropertyName theme -NotePropertyValue $Theme } else { $json.settings.PSObject.Properties.Remove('theme') }
   if ($Position) { $json.settings | Add-Member -Force -NotePropertyName popupPosition -NotePropertyValue $Position }
+  if ($Ui) { $json.settings | Add-Member -Force -NotePropertyName uiLanguage -NotePropertyValue $Ui }
   # At the current settings version, so an older dev file's one-time theme reset (THEME_RESET_VERSION)
   # does not undo the theme picked here.
   $version = [int]([regex]::Match((Get-Content (Join-Path $root 'src\app\constants.ts') -Raw), 'SETTINGS_VERSION = (\d+)').Groups[1].Value)
@@ -333,8 +337,10 @@ if ([X.H]::RegisterHotKey([IntPtr]::Zero, 1, $MODS, $F20)) { Start-Sleep -Second
   }
   $plain = CardText 'hover-shift'
   Check 'card (eye): Shift + hover on the row alone shows no card' ($plain -eq 'no such element') "$plain"
+  # The card's labels are in the interface language (-Ui).
+  $itemLevelLabel = 'Item Level|Рівень предмета|Уровень предмета'
   $card = CardText 'hover' 'listing-eye'
-  Check 'card (eye): pointing at the eye, no key, shows the listed item with tiers' ($card -match 'Item Level' -and $card -match '\b[PS]\d\b') "$card"
+  Check 'card (eye): pointing at the eye, no key, shows the listed item with tiers' ($card -match $itemLevelLabel -and $card -match '\b[PS]\d\b') "$card"
   # The card stands right beside the listings, its arrow in the 10 px gap: not beyond what else
   # stands beside the column (related items, the rate limiting tab).
   $cardBox = Rect '[data-test=listing-card]'; $rowBox = Rect '[data-test=listing-row]'
@@ -378,7 +384,7 @@ if ([X.H]::RegisterHotKey([IntPtr]::Zero, 1, $MODS, $F20)) { Start-Sleep -Second
   $plain = CardText 'hover'
   Check 'card (Shift): no card on hover without Shift' ($plain -eq 'no such element') "$plain"
   $card = CardText 'hover-shift'
-  Check 'card (Shift): Shift + hover shows the listed item with tiers' ($card -match 'Item Level' -and $card -match '\b[PS]\d\b') "$card"
+  Check 'card (Shift): Shift + hover shows the listed item with tiers' ($card -match $itemLevelLabel -and $card -match '\b[PS]\d\b') "$card"
   PopupShot "$shotPrefix-listing-card"
   $gone = CardText 'unhover'
   Check 'card (Shift): gone when the pointer leaves the row' ($gone -eq 'no such element') "$gone"
@@ -599,6 +605,41 @@ if ([X.H]::RegisterHotKey([IntPtr]::Zero, 1, $MODS, $F20)) { Start-Sleep -Second
       Spots 'price check on the right' $splinter 'right'
       Send @('click main [data-test=position-center]'); Start-Sleep -Milliseconds 500
     }
+  }
+
+  # 12. Layout in the interface language (PoE1 0.1.29: in uk the map check's mark columns ran
+  # together and profile III was cut off; in ru the update banner's button did not fit one line).
+  # The banner is shown by a test command, with no request to GitHub.
+  if ($main) {
+    $uiName = if ($Ui) { $Ui } else { 'default' }
+    function Fits([string]$Selector) {
+      $n = LogCount
+      Send @("fits main $Selector")
+      $line = (WaitLog ('\[test\] fits ' + [regex]::Escape($Selector) + ': ') 3000 $n).Line
+      if ($line) { $line -replace '^.*?: ', '' } else { '<no answer>' }
+    }
+    Send @('click main [data-test=section-map-check]'); Start-Sleep -Milliseconds 1000
+    $columns = Fits '[data-test^=map-column-]'
+    Check "layout ($uiName): the map check's mark columns hold their names" ($columns -like 'ok 3') "$columns"
+    $profiles = Fits '[data-test^=map-profile-]'
+    Check "layout ($uiName): the map check's profile buttons I-III are all in view" ($profiles -like 'ok 3') "$profiles"
+    $p = Shot $main.Hwnd "$shotPrefix-ui-$uiName-map-check"; Write-Host "  $p"
+    # The version row at its fullest: the portable dev build ("· portable") with an update found
+    # (its "install it on the left" text).
+    Send @('click main [data-test=section-about]'); Start-Sleep -Milliseconds 600
+    $n = LogCount
+    Send @('update main 0.9.9'); [void](WaitLog 'update banner for 0.9.9' 3000 $n); Start-Sleep -Milliseconds 400
+    $versionRow = Fits 'oneline [data-test=version-row] > *'
+    Check "layout ($uiName): the version row's parts each stay on one line" ($versionRow -like 'ok 4') "$versionRow"
+    $p = Shot $main.Hwnd "$shotPrefix-ui-$uiName-about"; Write-Host "  $p"
+    # The banner as an installed build's: its button has the longest text ("Install and restart").
+    $n = LogCount
+    Send @('update main 0.9.9 installed'); [void](WaitLog 'update banner for 0.9.9' 3000 $n); Start-Sleep -Milliseconds 400
+    $title = Fits 'oneline [data-test=update-banner] > span > *'
+    Check "layout ($uiName): the update banner's title and link each stay on one line" ($title -like 'ok 2') "$title"
+    $button = Fits '[data-test=update-install]'
+    Check "layout ($uiName): the update banner's button holds its text" ($button -like 'ok 1') "$button"
+    $p = Shot $main.Hwnd "$shotPrefix-ui-$uiName-banner"; Write-Host "  $p"
   }
 
   # The user may switch windows meanwhile: what matters is that none of ours came to the front.

@@ -6,6 +6,7 @@
 - The first click into a number field selects the whole number, so typing replaces it; after that the mouse places the caret or selects part of it, and Ctrl+A selects it all.
 - A price check opened right after a map check no longer comes up squeezed, and the map check no longer flashes a scrollbar as it opens.
 - Thin scrollbars in the theme's colour.
+- Ukrainian and Russian layout: the map check's mark columns no longer run together and its profile buttons stay in view; the update banner and the version row no longer break their labels in two.
 - The Graphite and EE2 price check could stay at the default size instead of the game's height, cutting off the listings.
 
 ## v0.0.6

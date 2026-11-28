@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { setTestUpdate } from './core/updates';
 import { setTestLog, setTestTrade } from './test-fixtures';
 
 /**
@@ -117,6 +118,47 @@ export async function installTestHooks(): Promise<void> {
   await current.listen<string>('test-backdrop', ({ payload }) => {
     document.documentElement.style.background = payload ? `url("${payload}") 0 0 / 100% 100% no-repeat` : '';
     void log(payload ? '[test] backdrop drawn' : '[test] backdrop removed');
+  });
+  // Whether the elements fit (layout checks in other UI languages): each one's text inside its own
+  // box, its right edge inside the window and every clipping ancestor, and no ancestor scrolling
+  // sideways. "[test] fits <selector>: ok <count>" or the ones that do not, with their numbers.
+  // "oneline <selector>" also wants each one's text on one line (a label broken in two).
+  await current.listen<string>('test-fits', ({ payload }) => {
+    const oneLine = payload.startsWith('oneline ');
+    const selector = oneLine ? payload.slice('oneline '.length) : payload;
+    const elements = [...document.querySelectorAll<HTMLElement>(selector)];
+    if (!elements.length) return void log(`[test] fits ${payload}: no such element`);
+    const bad = elements.flatMap((element) => {
+      const problems: string[] = [];
+      if (oneLine) {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.bottom))).size;
+        if (lines > 1) problems.push(`${lines} lines`);
+      }
+      if (element.scrollWidth > element.clientWidth + 1) problems.push(`text ${element.scrollWidth}>${element.clientWidth} wide`);
+      if (element.scrollHeight > element.clientHeight + 1) problems.push(`text ${element.scrollHeight}>${element.clientHeight} high`);
+      const right = element.getBoundingClientRect().right;
+      if (right > window.innerWidth + 1) problems.push(`right ${Math.round(right)}>window ${window.innerWidth}`);
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        const { overflowX } = getComputedStyle(parent);
+        if (overflowX === 'visible') continue;
+        const edge = parent.getBoundingClientRect().right;
+        if (right > edge + 1) problems.push(`right ${Math.round(right)}>clip ${Math.round(edge)}`);
+        if ((overflowX === 'auto' || overflowX === 'scroll') && parent.scrollWidth > parent.clientWidth + 1)
+          problems.push(`ancestor scrolls ${parent.scrollWidth}>${parent.clientWidth}`);
+      }
+      const name = element.innerText.replace(/\s+/g, ' ').trim().slice(0, 40);
+      return problems.length ? [`"${name}" ${[...new Set(problems)].join(', ')}`] : [];
+    });
+    void log(`[test] fits ${payload}: ${bad.length ? bad.join(' | ') : `ok ${elements.length}`}`);
+  });
+  // The update banner for a version (layout checks), with no request to GitHub: "<version>" or
+  // "<version> installed" (the installed build's button).
+  await current.listen<string>('test-update', ({ payload }) => {
+    const [found, kind] = payload.split(' ');
+    setTestUpdate(found, kind === 'installed');
+    void log(`[test] update banner for ${payload}`);
   });
   await current.listen<{ search: string; fetch: string }>('test-trade', ({ payload }) => {
     setTestTrade(payload);
