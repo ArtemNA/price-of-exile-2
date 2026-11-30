@@ -30,10 +30,10 @@ pub fn read_item_text(first_lines: &[&str], copy: impl FnOnce()) -> Result<Strin
     while elapsed < POLL_LIMIT {
         std::thread::sleep(POLL_DELAY);
         elapsed += POLL_DELAY;
-        if let Ok(text) = clipboard.get_text() {
-            if is_poe_item(&text, first_lines) {
-                return Ok(text);
-            }
+        if let Ok(text) = clipboard.get_text()
+            && is_poe_item(&text, first_lines)
+        {
+            return Ok(text);
         }
     }
     Err("No item text found in clipboard".into())

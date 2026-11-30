@@ -609,16 +609,15 @@ pub fn release_focus(app: &AppHandle, return_focus: bool) {
     platform::set_no_activate(state.popup_hwnd(), true);
     state.set_popup_focused(false);
     log::info!("[focus] popup released the keyboard (return to game: {return_focus})");
-    if return_focus {
-        if let Some(game) = state.game_hwnd() {
-            if !platform::focus(game) {
-                log::info!("[focus] game refocus intercepted, retrying");
-                // Something (e.g. "Windows Input Experience") took the foreground in between: retry once.
-                std::thread::spawn(move || {
-                    std::thread::sleep(FOCUS_RETRY_DELAY);
-                    platform::focus(game);
-                });
-            }
-        }
+    if return_focus
+        && let Some(game) = state.game_hwnd()
+        && !platform::focus(game)
+    {
+        log::info!("[focus] game refocus intercepted, retrying");
+        // Something (e.g. "Windows Input Experience") took the foreground in between: retry once.
+        std::thread::spawn(move || {
+            std::thread::sleep(FOCUS_RETRY_DELAY);
+            platform::focus(game);
+        });
     }
 }

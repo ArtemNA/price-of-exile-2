@@ -204,6 +204,12 @@ try {
   if ($main) { $p = Shot $main.Hwnd 'settings-start'; Write-Host "  $p" }
   $gameWin = WindowNamed $game
   Check 'fake game on the hidden desktop' ($null -ne $gameWin)
+  # WebView2 memory target: the app sets Low on every window and a test instance reads it back
+  # (platform::low_memory_target); the built-in browser is not opened here.
+  $levels = @(NewLog | Where-Object { $_ -match '\[test\] memory target (\S+): (\w+)' } | ForEach-Object { "$($Matches[1])=$($Matches[2])" } | Sort-Object -Unique)
+  $wanted = @('main', 'popup', 'toast')
+  $low = @($wanted | Where-Object { "$_=Low" -in $levels })
+  Check 'WebView2 memory target Low on main, popup and toast' ($low.Count -eq $wanted.Count) ($levels -join ', ')
 
   # 1. A lost foreground event: the watchdog notices within FOREGROUND_WATCHDOG_PERIOD (250 ms).
   $n = LogCount

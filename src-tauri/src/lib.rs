@@ -437,6 +437,10 @@ pub fn run() {
                 tray::init(&handle)?;
             }
             toast::init(&handle)?;
+            // Every window that exists now (main, popup, toast); the browser sets its own.
+            for window in handle.webview_windows().values() {
+                platform::low_memory_target(window);
+            }
             // The settings window starts hidden (the app lives in the tray); the page shows it on
             // the first start. Dev builds show it right away.
             if cfg!(debug_assertions) {
@@ -456,18 +460,18 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             // Closing the settings window keeps the app running in the tray; Quit is in its menu.
-            if window.label() == MAIN_WINDOW {
-                if let WindowEvent::CloseRequested { api, .. } = event {
-                    api.prevent_close();
-                    let _ = window.hide();
-                }
+            if window.label() == MAIN_WINDOW
+                && let WindowEvent::CloseRequested { api, .. } = event
+            {
+                api.prevent_close();
+                let _ = window.hide();
             }
             // Closing the built-in browser only hides it: its page keeps serving trade requests.
-            if window.label() == BROWSER_WINDOW {
-                if let WindowEvent::CloseRequested { api, .. } = event {
-                    api.prevent_close();
-                    let _ = window.hide();
-                }
+            if window.label() == BROWSER_WINDOW
+                && let WindowEvent::CloseRequested { api, .. } = event
+            {
+                api.prevent_close();
+                let _ = window.hide();
             }
         })
         .run(context)

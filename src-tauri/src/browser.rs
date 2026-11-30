@@ -76,6 +76,7 @@ fn window(app: &AppHandle) -> Result<WebviewWindow, String> {
         })
         .build()
         .map_err(|e| e.to_string())?;
+    crate::platform::low_memory_target(&window);
     Ok(window)
 }
 
@@ -183,14 +184,15 @@ pub fn hwnd(app: &AppHandle) -> Option<platform::RawHwnd> {
 
 /// The browser hotkey: show the browser, or, when it is in front, hide it and go back to the game.
 pub fn toggle(app: &AppHandle, game: Option<platform::RawHwnd>) -> Result<(), String> {
-    if let Some(window) = app.get_webview_window(LABEL) {
-        if window.is_visible().unwrap_or(false) && window.is_focused().unwrap_or(false) {
-            window.hide().map_err(|e| e.to_string())?;
-            if let Some(game) = game {
-                platform::focus(game);
-            }
-            return Ok(());
+    if let Some(window) = app.get_webview_window(LABEL)
+        && window.is_visible().unwrap_or(false)
+        && window.is_focused().unwrap_or(false)
+    {
+        window.hide().map_err(|e| e.to_string())?;
+        if let Some(game) = game {
+            platform::focus(game);
         }
+        return Ok(());
     }
     open(app, None)
 }
