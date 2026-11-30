@@ -1,0 +1,27 @@
+Item Class: Waystones
+Rarity: Rare
+Steel Course
+Waystone (Tier 15)
+--------
+Revives Available: 0 (augmented)
+Item Rarity: +55% (augmented)
+Monster Rarity: +19% (augmented)
+Monster Effectiveness: +13% (augmented)
+Waystone Drop Chance: +85% (augmented)
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "Impacting" (Tier: 1) }
+Monsters have 96(90-100)% increased Stun Buildup
+{ Prefix Modifier "Profane" (Tier: 1) }
+Monsters deal 17(15-19)% of Damage as Extra Chaos
+{ Prefix Modifier "Shattering" (Tier: 1) }
+Monsters Break Armour equal to 25(25-30)% of Physical Damage dealt
+{ Suffix Modifier "of the Prism" (Tier: 1) }
++31(30-34)% Monster Elemental Resistances
+{ Suffix Modifier "of Smothering" (Tier: 1) }
+Players have 36(40-36)% less Recovery Rate of Life and Energy Shield
+{ Suffix Modifier "of Overpowering" (Tier: 1) }
+Monster have 108(100-119)% increased Elemental Ailment Application
+--------
+Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.

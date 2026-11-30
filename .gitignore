@@ -62,3 +62,7 @@ Thumbs.db
 
 # Local scratch output (screenshot backdrops and the like)
 /.scratch/
+
+# Throwaway test files: token dumps, review simulations (never committed)
+/tests/scratch/
+/tests/sim*/

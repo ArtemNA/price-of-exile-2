@@ -1,0 +1,28 @@
+Item Class: Waystones
+Rarity: Rare
+Ghost Carving
+Waystone (Tier 15)
+--------
+Revives Available: 0 (augmented)
+Item Rarity: +21% (augmented)
+Pack Size: +16% (augmented)
+Monster Effectiveness: +29% (augmented)
+Waystone Drop Chance: +80% (augmented)
+--------
+Item Level: 81
+--------
+{ Prefix Modifier "Destructive" (Tier: 1) }
+Monsters have 225(200-240)% increased Critical Hit Chance
+Monsters have +22(21-25)% Critical Damage Bonus
+{ Prefix Modifier "Infernal" (Tier: 1) }
+Monsters deal 18(15-19)% of Damage as Extra Fire
+{ Prefix Modifier "Puncturing" (Tier: 1) }
+Monsters have 16(15-20)% chance to inflict Bleeding on Hit
+{ Suffix Modifier "of Hexwarding" (Tier: 1) }
+45(50-40)% less effect of Curses on Monsters
+{ Suffix Modifier "of Overpowering" (Tier: 1) }
+Monster have 101(100-119)% increased Elemental Ailment Application
+{ Suffix Modifier "of Drought" (Tier: 1) }
+Players gain 34(35-30)% reduced Flask Charges
+--------
+Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.
