@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { STAT_BY_MATCH_STR } from '@/assets/data';
+import { STAT_BY_MATCH_STR, STATS_ITERATOR } from '@/assets/data';
 import { parseClipboard, type ParsedItem } from '@/parser';
 import { DEFAULT_MAP_CHECK, DEFAULT_MAP_MARKS, POE1_MAP_CHECK_MATCHERS } from '../src/app/constants';
 import {
   allAreaMods,
+  classDecision,
   cycleDecision,
   decisionOf,
   filterAreaMods,
@@ -134,6 +135,58 @@ describe('map check', () => {
     config = withDecision({ ...DEFAULT_MAP_CHECK, profile: 2 }, MAX_RES, 'd');
     expect(config.selectedStats.find((s) => s.matcher === MAX_RES)?.decision).toBe('wd-');
     expect(decisionOf(config, MAX_RES, 1)).toBe('w');
+  });
+
+  it('shows and cycles the mark of a class: a mark on a wording the map check never shows counts (round 4)', () => {
+    const shown = 'Map contains an additional Strongbox';
+    const hidden = 'Area contains an additional Strongbox';
+    let config = withDecision(DEFAULT_MAP_CHECK, hidden, 'd');
+    expect(classDecision(config, shown)).toBe('d');
+    // A click in the map check goes on from what it shows: deadly → warning.
+    config = cycleDecision(config, shown);
+    expect(classDecision(config, shown)).toBe('w');
+    // The shown wording's own mark wins over the hidden one.
+    expect(classDecision(withDecision(withDecision(DEFAULT_MAP_CHECK, hidden, 'd'), shown, 'g'), shown)).toBe('g');
+  });
+
+  it('a mark covers its class: setting one wording clears the others in the profile, so the map check can clear it (round 5)', () => {
+    const shown = 'Map contains an additional Strongbox';
+    const hidden = 'Area contains an additional Strongbox';
+    const seenOn = { ...DEFAULT_MAP_CHECK, showNewStats: true };
+    // The editor marks a hidden wording after the shown one: one mark is left, the newer.
+    let config = withDecision(withDecision(seenOn, shown, 'g'), hidden, 'd');
+    expect([decisionOf(config, shown), decisionOf(config, hidden), classDecision(config, shown)]).toEqual(['-', 'd', 'd']);
+    // A full cycle in the map check never leaves the old hidden mark behind.
+    for (let i = 0; i < 3; i++) config = cycleDecision(config, shown); // d → w → g → s
+    expect([decisionOf(config, hidden), classDecision(config, shown)]).toEqual(['-', 's']);
+    // The eye clears a "seen" that came from the hidden wording.
+    const hiddenSeen = withDecision(seenOn, hidden, 's');
+    expect(classDecision(toggleSeen(hiddenSeen, shown), shown)).toBe('-');
+    // Hand-edited settings with marks on both: the eye clears both, no deadly mark comes up.
+    const both = { ...seenOn, selectedStats: [{ matcher: shown, decision: 's--' }, { matcher: hidden, decision: 'd--' }] };
+    expect(classDecision(toggleSeen(both, shown), shown)).toBe('-');
+    // Other profiles keep their marks.
+    const profile2 = withDecision({ ...seenOn, profile: 2 }, hidden, 'w');
+    expect(decisionOf(withDecision(profile2, shown, 'd'), hidden, 2)).toBe('-');
+    expect(decisionOf(withDecision({ ...profile2, profile: 1 }, shown, 'd'), hidden, 2)).toBe('w');
+  });
+
+  it('every wording belongs to one stat only, so the map check and the regex find the same class (round 6)', () => {
+    const seen = new Map<string, string>();
+    const twice: string[] = [];
+    for (const stat of STATS_ITERATOR('AreaMods')) {
+      for (const matcher of stat.matchers) {
+        if (seen.has(matcher.string) && seen.get(matcher.string) !== stat.ref) twice.push(matcher.string);
+        seen.set(matcher.string, stat.ref);
+      }
+    }
+    expect(seen.size).toBeGreaterThan(100);
+    expect(twice).toEqual([]);
+  });
+
+  it('clears every entry of a matcher listed twice (round 5)', () => {
+    const twice = { ...DEFAULT_MAP_CHECK, selectedStats: [{ matcher: MONSTER_DAMAGE, decision: 'd--' }, { matcher: MONSTER_DAMAGE, decision: 'w--' }] };
+    expect(decisionOf(withDecision(twice, MONSTER_DAMAGE, '-'), MONSTER_DAMAGE)).toBe('-');
   });
 
   it('marks new mods as seen only with the new mods icon on', () => {

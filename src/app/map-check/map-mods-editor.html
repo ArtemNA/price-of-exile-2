@@ -30,6 +30,9 @@
     <button class="h-7 border border-line-strong bg-raised px-2.5 hover:border-gold disabled:opacity-50" data-test="regex-no-deadly"
       [disabled]="!ready()" [title]="ready() ? '' : ('Loading the game data…' | tr)" (click)="generateRegex(false)">{{ 'Without deadly' | tr }}</button>
   </div>
+  @if (generatorError(); as message) {
+    <p class="text-bad" data-test="regex-error">{{ 'Cannot load the regex generator: {0}' | tr: message }}</p>
+  }
   @if (regexResult(); as result) {
     @if (!result.text && !result.missing.length) {
       <p class="text-muted" data-test="regex-result">{{ 'No mods with these marks in this profile; the stash search entry is unchanged.' | tr }}</p>

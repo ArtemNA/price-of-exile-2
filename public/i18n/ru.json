@@ -805,6 +805,7 @@
     "Longer than the game takes: mark fewer mods. The stash search entry is unchanged.": "Длиннее, чем принимает игра: отметьте меньше модов. Запись поиска в тайнике не изменена.",
     "Updated in \"{0}\" as \"{1}\":": "Обновлено в «{0}» как «{1}»:",
     "Added to \"{0}\" as \"{1}\":": "Добавлено в «{0}» как «{1}»:",
-    "Not in the regex (no token: wording no longer in the game, or nothing unique in it): {0}": "Не вошли в регекс (нет токена: формулировки больше нет в игре или в ней нет ничего уникального): {0}"
+    "Not in the regex (no token: wording no longer in the game, or nothing unique in it): {0}": "Не вошли в регекс (нет токена: формулировки больше нет в игре или в ней нет ничего уникального): {0}",
+    "Cannot load the regex generator: {0}": "Не удалось загрузить генератор регекса: {0}"
   }
 }

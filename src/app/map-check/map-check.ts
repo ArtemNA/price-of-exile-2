@@ -6,7 +6,8 @@
 // PoE2 waystones have no fixed area (no screenshot in the item data) and there is no Maven; the
 // header shows the waystone's own numbers instead. Tablets open the item check.
 
-import { CLIENT_STRINGS, STATS_ITERATOR } from '@/assets/data';
+import { CLIENT_STRINGS, STAT_BY_MATCH_STR, STATS_ITERATOR } from '@/assets/data';
+import type { StatMatcher as DataMatcher } from '@/assets/data/interfaces';
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser';
 import { DEFAULT_LANG, GAME_LANGS, type Lang, MAP_CHECK_NUMBERS } from '../constants';
 import {
@@ -88,26 +89,68 @@ export function decisionOf(config: MapCheckConfig, matcher: string, profile = co
   return (entry?.decision[profile - 1] ?? '-') as Decision;
 }
 
-export function withDecision(config: MapCheckConfig, matcher: string, value: string): MapCheckConfig {
-  const entry = config.selectedStats.find((stat) => stat.matcher === matcher);
-  // An entry without marks in any profile is dropped; APT keeps it.
-  const decision = decisionCreate(value, config.profile, entry?.decision);
-  const rest = config.selectedStats.filter((stat) => stat !== entry);
-  return {
-    ...config,
-    selectedStats: decision.replaceAll('-', '') ? [...rest, { matcher, decision }] : rest,
-  };
+/**
+ * Wordings of one stat the map check shows as one (EE2 `translateStatWithRoll` takes the first of
+ * them): the same fixed value, or no fixed value (0 counts as none, `roll.option` is falsy) and the
+ * same sign. "Area / Map / Your Maps contain an additional Strongbox" are one class.
+ */
+export function sameClass(a: DataMatcher, b: DataMatcher): boolean {
+  const kind = (m: DataMatcher) => (m.value ? `=${m.value}` : m.negate ? '-' : '+');
+  return kind(a) === kind(b);
 }
 
-/** Click on a mod: none → deadly → warning → good → seen → none. */
+/** The wordings of `matcher`'s class, the one the map check shows first; just `matcher` when unknown. */
+export function wordingClass(matcher: string): string[] {
+  const found = STAT_BY_MATCH_STR(matcher);
+  if (!found) return [matcher];
+  return found.stat.matchers.filter((other) => sameClass(other, found.matcher)).map((other) => other.string);
+}
+
+/**
+ * The mark the map check and the stash regex give a mod (review round 4, 30.11.2026: one rule for
+ * both): its own mark, or when it has none (`-`), the first mark on another wording of its class.
+ * The editor lists every wording, the map check shows one per class.
+ */
+export function classDecision(config: MapCheckConfig, matcher: string, profile = config.profile): Decision {
+  const own = decisionOf(config, matcher, profile);
+  if (own !== '-') return own;
+  for (const wording of wordingClass(matcher)) {
+    const decision = decisionOf(config, wording, profile);
+    if (decision !== '-') return decision;
+  }
+  return '-';
+}
+
+/**
+ * Marks `matcher` in the current profile. A mark covers its class (classDecision), so the other
+ * wordings of the class lose theirs in this profile: the editor, the map check and the regex then
+ * show one mark per class, and the map check can clear it (review round 5).
+ */
+export function withDecision(config: MapCheckConfig, matcher: string, value: string): MapCheckConfig {
+  const set = (stats: MapCheckStat[], wording: string, mark: string): MapCheckStat[] => {
+    const entry = stats.find((stat) => stat.matcher === wording);
+    if (!entry && mark === '-') return stats;
+    // An entry without marks in any profile is dropped; APT keeps it. Every entry of the matcher
+    // goes, so a second one (hand-edited settings) does not take its place.
+    const decision = decisionCreate(mark, config.profile, entry?.decision);
+    const rest = stats.filter((stat) => stat.matcher !== wording);
+    return decision.replaceAll('-', '') ? [...rest, { matcher: wording, decision }] : rest;
+  };
+  const others = wordingClass(matcher).filter((wording) => wording !== matcher);
+  const cleared = others.reduce((stats, wording) => set(stats, wording, '-'), config.selectedStats);
+  return { ...config, selectedStats: set(cleared, matcher, value) };
+}
+
+/** Click on a mod: none → deadly → warning → good → seen → deadly; the eye button (toggleSeen) clears it. */
 export function cycleDecision(config: MapCheckConfig, matcher: string): MapCheckConfig {
-  return withDecision(config, matcher, nextDecision(decisionOf(config, matcher)));
+  // From the mark the map check shows (the class mark), so a click always changes what it shows.
+  return withDecision(config, matcher, nextDecision(classDecision(config, matcher)));
 }
 
 /** The eye button with "show icon for new mods" on: mark as seen, or back to new. */
 export function toggleSeen(config: MapCheckConfig, matcher: string): MapCheckConfig {
   if (!config.showNewStats) return config;
-  return withDecision(config, matcher, decisionOf(config, matcher) === '-' ? 's' : '-');
+  return withDecision(config, matcher, classDecision(config, matcher) === '-' ? 's' : '-');
 }
 
 export function mapCheckView(item: ParsedItem, config: MapCheckConfig): MapCheckView {
@@ -122,7 +165,7 @@ export function mapCheckView(item: ParsedItem, config: MapCheckConfig): MapCheck
     corrupted: item.isCorrupted,
     unidentified: item.isUnidentified,
     numbers,
-    stats: prepareMapStats(item).map(({ matcher, roll, type }) => ({ matcher, roll, type, decision: decisionOf(config, matcher) })),
+    stats: prepareMapStats(item).map(({ matcher, roll, type }) => ({ matcher, roll, type, decision: classDecision(config, matcher) })),
     unknown: item.unknownModifiers.map((mod) => withoutRollRange(mod.text)),
     hasOutdated: config.selectedStats.some((entry) => isOutdatedMark(config.profile, entry)),
   };

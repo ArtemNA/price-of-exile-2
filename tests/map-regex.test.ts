@@ -4,7 +4,9 @@
 // owner's probe (FINDINGS F-47); the extracted text is checked in map-search-lines.test.ts.
 import * as fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { allAreaMods, type Decision } from '../src/app/map-check/map-check';
+import { STATS_ITERATOR } from '@/assets/data';
+import { parseClipboard } from '@/parser';
+import { allAreaMods, type Decision, mapCheckView } from '../src/app/map-check/map-check';
 import { mapLines, mapModToken, mapRollingRegex, normalise } from '../src/app/map-check/map-regex';
 import { MAP_ROLLING_GROUP, mapRollingEntryName, withMapRollingEntry } from '../src/app/map-check/map-rolling-entry';
 import { MAP_SEARCH_LINES } from '../src/app/map-check/map-search-lines';
@@ -95,9 +97,9 @@ function unavoidablePairs(lang: string): string[] {
 function dataTexts(lang: string): string[] {
   const extra = MAP_SEARCH_LINES[lang];
   return [
-    ...extra.headers.flatMap((header) => extra.names.map((name) => header.replace('{0}', name).replace('#', '1'))),
-    ...extra.properties.flatMap((line) => [line.replace('#', '16'), line.replace('#', '+16')]),
-    ...extra.bases.map((base) => base.replace('#', '15')),
+    ...extra.headers.flatMap((header) => extra.names.map((name) => header.replace('{0}', name).replaceAll('#', '1'))),
+    ...extra.properties.flatMap((line) => [line.replaceAll('#', '16'), line.replaceAll('#', '+16')]),
+    ...extra.bases.map((base) => base.replaceAll('#', '15')),
   ];
 }
 
@@ -148,6 +150,17 @@ describe.each(['en', 'ru'])('map rolling regex, %s', (lang) => {
     expect(shared).toEqual([]); // increased and reduced never share a token
   }, 120_000);
 
+  it('every token matches its own line in the case the game shows it, also with a case-sensitive search (round 2)', async () => {
+    await loadGameDataInLanguage(lang);
+    const misses = allAreaMods().flatMap((mod) => {
+      const token = mapModToken(mod.matchStr, lang)!;
+      const regex = new RegExp(token); // no `i`: the ru client's folding of Cyrillic is not verified
+      const lines = mod.matchStr.split('\n').flatMap((line) => variants(line, lang));
+      return lines.some((line) => regex.test(line)) ? [] : [`${token} (${mod.matchStr})`];
+    });
+    expect(misses).toEqual([]);
+  });
+
   it("a token never dims a waystone with only another stat's mod, unless that mod holds all its lines", async () => {
     await loadGameDataInLanguage(lang);
     expect(unavoidablePairs(lang)).toEqual([]);
@@ -192,6 +205,80 @@ describe.each(['en', 'ru'])('map rolling regex, %s', (lang) => {
     expect(tokenHits(lang, names(lang, 40_000, lang === 'en' ? 84 : 85))).toEqual([]);
   }, 120_000);
 
+  it('no token matches any rare name, nor two affix names beside a base in any order (every pair, round 1)', async () => {
+    await loadGameDataInLanguage(lang);
+    const extra = MAP_SEARCH_LINES[lang];
+    const base = extra.bases[0].replace('#', '15');
+    const tokens = allAreaMods().map((mod) => mapModToken(mod.matchStr, lang)!);
+    const all = new RegExp(tokens.join('|'), 'i');
+    const hits: string[] = [];
+    const check = (text: string) => {
+      if (all.test(text)) hits.push(`${tokens.filter((token) => new RegExp(token, 'i').test(text)).join(', ')} → ${text}`);
+    };
+    for (const prefix of extra.rarePrefixes) for (const suffix of extra.rareSuffixes) check(`${prefix} ${suffix}`);
+    // A token may span a whole one-word name between two others: "ны бездны п" in «Бездны Бездны Путевой камень».
+    for (const first of extra.names) {
+      for (const second of extra.names) {
+        check(`${first} ${second} ${base}`);
+        check(`${base} ${first} ${second}`);
+        check(`${first} ${base} ${second}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  }, 300_000);
+
+  it('a mark dims a waystone exactly when the map check shows that mark, in every wording of its stat (round 2)', async () => {
+    await loadGameDataInLanguage(lang);
+    // The judge is the app's own parser and map check, not the generator: a waystone of the owner's
+    // with one mod line replaced by each wording of the marked mod's stat, and by a few other mods.
+    // The map check shows a stat in one wording per value (EE2 `translateStatWithRoll`) and gives it
+    // the mark of its class (classDecision): the stash must dim exactly what it shows as marked.
+    // One mod only: the map check adds up two mods of one stat, so the owner's other mods are left out.
+    const template = fs.readFileSync(`${FIXTURES}/${lang === 'en' ? 'en-ghost-carving' : 'ru-istyazaemyi-kamen'}.txt`, 'utf8').split(/\r?\n/);
+    const header = template.findIndex((line) => line.startsWith('{ '));
+    const after = template.indexOf('--------', header);
+    // A wording with a fixed value ("# Grasping Vine": 1) shows that value; the others a roll.
+    const values = new Map<string, number>();
+    for (const stat of STATS_ITERATOR('AreaMods')) for (const matcher of stat.matchers) if (matcher.value) values.set(matcher.string, matcher.value);
+    const waystone = (wording: string) =>
+      [...template.slice(0, header + 1), ...wording.replaceAll('#', String(values.get(wording) ?? '17(15-19)')).split('\n'), ...template.slice(after)].join('\n');
+    const marks = (matcher: string) => ({ profile: 1, showNewStats: false, selectedStats: [{ matcher, decision: 'd--' }] });
+    const statWordings = new Map<string, string[]>();
+    for (const stat of STATS_ITERATOR('AreaMods')) for (const matcher of stat.matchers) statWordings.set(matcher.string, stat.matchers.map((m) => m.string));
+    const mods = allAreaMods().map((mod) => mod.matchStr);
+    const pick = picker(lang === 'en' ? 21 : 22);
+    const wrong: string[] = [];
+    const unseen: string[] = [];
+    let checked = 0;
+    for (const marked of mods) {
+      const own = parseClipboard(waystone(marked));
+      const wordings = statWordings.get(marked) ?? [marked];
+      const shownAs = own.isOk() ? mapCheckView(own.value, marks('')).stats.find((stat) => wordings.includes(stat.matcher))?.matcher : undefined;
+      // A line the map check does not read (e.g. "… in your Maps"): no judge for it.
+      if (!shownAs) {
+        unseen.push(marked);
+        continue;
+      }
+      const regex = alternatives(mapRollingRegex(marks(marked), ['d'], lang).text);
+      for (const wording of [...wordings, ...Array.from({ length: 4 }, () => pick(mods))]) {
+        const text = waystone(wording);
+        const parsed = parseClipboard(text);
+        if (parsed.isErr()) continue;
+        // The real config: the map check itself says what a mark on this wording means (round 4).
+        const shown = mapCheckView(parsed.value, marks(marked)).stats.some((stat) => stat.decision === 'd');
+        const dimmed = searchedLines(lang, text).some((line) => regex.test(line));
+        checked++;
+        if (shown !== dimmed) wrong.push(`marked "${marked}" (shown as "${shownAs}"), line "${wording}": map check ${shown ? 'marked' : 'clean'}, stash ${dimmed ? 'dimmed' : 'lit'}`);
+      }
+    }
+    expect(checked).toBeGreaterThan(500);
+    expect(unseen.length).toBeLessThan(mods.length / 10);
+    // Accepted: the two Marked for Death wordings share their second line, so a token cannot tell them apart.
+    const shared = /^marked "(Players are Marked for Death|Игроки обрекаются на смерть)/;
+    expect(wrong.filter((line) => shared.test(line)).length).toBe(2);
+    expect(wrong.filter((line) => !shared.test(line))).toEqual([]);
+  }, 300_000);
+
   it("the owner's waystones: marking one mod dims a waystone exactly when it has that mod", async () => {
     await loadGameDataInLanguage(lang);
     expect(fixtures().length).toBeGreaterThan(0);
@@ -203,6 +290,9 @@ describe.each(['en', 'ru'])('map rolling regex, %s', (lang) => {
       const wrong = allAreaMods().flatMap((mod) => {
         const regex = mapRollingRegex(config([[mod.matchStr, 'd--']]), ['d'], lang);
         const dimmed = lines.some((line) => alternatives(regex.text).test(line));
+        // Also with a case-sensitive search, on the owner's own text (round 3: the ru client's folding is not verified).
+        const strict = !!regex.text && lines.some((line) => new RegExp(regex.text.slice(2, -1)).test(line));
+        if (strict !== dimmed) return [`case matters: ${regex.text} (${mod.matchStr})`];
         return dimmed === has.has(mod.matchStr) ? [] : [`${dimmed ? 'dims' : 'misses'}: ${regex.text} (${mod.matchStr})`];
       });
       expect(wrong, file).toEqual([]);
@@ -246,6 +336,52 @@ describe('map rolling regex, marks to text', () => {
       const tokens = own.filter((mark) => decisions.includes(mark.decision[0] as Decision)).map((mark) => mapModToken(mark.matcher, lang)!);
       expect(regex.text).toBe(`"!${[...new Set(tokens)].sort().join('|')}"`);
     }
+  });
+
+  it('a mark of one wording takes one token every wording holds, where one exists (round 2)', async () => {
+    await loadGameDataInLanguage('en');
+    // Four wordings of one stat and value: the map check shows them all as "Map contains an additional Strongbox".
+    const lines = [
+      'Area contains an additional Strongbox',
+      'Map contains an additional Strongbox',
+      'Your Maps contain an additional Strongbox',
+      'Areas with Powerful Map Bosses contain an additional Strongbox',
+    ];
+    const { text } = mapRollingRegex(config([['Map contains an additional Strongbox', 'd--']]), ['d'], 'en');
+    expect(text).not.toContain('|');
+    expect(lines.every((line) => alternatives(text).test(line))).toBe(true);
+    expect(['Map contains 3 additional Strongboxes', 'Area contains an additional Shrine'].some((line) => alternatives(text).test(line))).toBe(false);
+  });
+
+  it('inside one class the mark of the wording the map check shows wins (round 3)', async () => {
+    await loadGameDataInLanguage('en');
+    const shown = 'Map contains an additional Strongbox';
+    const hidden = 'Area contains an additional Strongbox';
+    // Good on the shown wording, deadly on a hidden one: the map check shows good, so nothing is dimmed.
+    expect(mapRollingRegex(config([[shown, 'g--'], [hidden, 'd--']]), ['d'], 'en').text).toBe('');
+    // Whatever order the entries come in (round 4).
+    expect(mapRollingRegex(config([[hidden, 'd--'], [shown, 'g--']]), ['d'], 'en').text).toBe('');
+    // Seen ("s", the eye) on the shown wording: the map check shows no mark, so nothing is dimmed either.
+    expect(mapRollingRegex(config([[shown, 's--'], [hidden, 'd--']]), ['d'], 'en').text).toBe('');
+    // Only the hidden wording marked: it stands for the class.
+    const alone = mapRollingRegex(config([[hidden, 'd--']]), ['d'], 'en').text;
+    expect(alone).toBe(mapRollingRegex(config([[shown, 'd--']]), ['d'], 'en').text);
+    expect(alone).not.toBe('');
+  });
+
+  it('a value of 0 is no fixed value, as in the map check: "Players fire" with a roll is shown as "Monsters fire" (round 3)', async () => {
+    await loadGameDataInLanguage('en');
+    const { text } = mapRollingRegex(config([['Monsters fire # additional Projectiles', 'd--']]), ['d'], 'en');
+    expect(alternatives(text).test('Players fire 2 additional Projectiles')).toBe(true);
+  });
+
+  it('a matcher listed twice counts by its first entry, as the editor shows it (round 1)', async () => {
+    await loadGameDataInLanguage('en');
+    const matcher = 'Players have #% less Recovery Rate of Life and Energy Shield';
+    expect(mapRollingRegex(config([[matcher, '-'], [matcher, 'd']]), ['d'], 'en').text).toBe('');
+    expect(mapRollingRegex(config([[matcher, 'd'], [matcher, '-']]), ['d'], 'en').text).toBe(`"!${mapModToken(matcher, 'en')}"`);
+    // A mark with no text (hand-edited settings) is no mod: not listed as one without a token.
+    expect(mapRollingRegex(config([['', 'd'], [matcher, 'd']]), ['d'], 'en').missing).toEqual([]);
   });
 
   it('a mod the game shows signed and with its range is still excluded', async () => {

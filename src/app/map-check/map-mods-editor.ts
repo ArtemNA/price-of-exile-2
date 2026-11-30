@@ -1,4 +1,4 @@
-import { Component, computed, effect, signal } from '@angular/core';
+import { Component, computed, effect, signal, untracked } from '@angular/core';
 import type { StatMatcher } from '@/web/map-check/common';
 import { MAP_CHECK_PROFILES, STASH_SEARCH_MAX_LENGTH } from '../constants';
 import { interfaceLanguage, TrPipe } from '../core/i18n';
@@ -34,13 +34,27 @@ export class MapModsEditor {
   private readonly language = computed(() => settings().language);
   /** Language of the game data the list and the regex come from; null while it loads. */
   private readonly dataLanguage = signal<string | null>(null);
-  protected readonly ready = computed(() => this.dataLanguage() !== null && this.all().length > 0);
-  /** The regex generator, loaded with the game data (its own chunk: see map-rolling-entry.ts). */
-  private generator: typeof import('./map-regex') | null = null;
+  /** The regex generator, its own chunk (see map-rolling-entry.ts): only the buttons wait for it, not the list. */
+  private readonly generator = signal<typeof import('./map-regex') | null>(null);
+  /** A failed load of the generator: apart from `error`, which a language change clears (review round 2). */
+  protected readonly generatorError = signal<string | null>(null);
+  protected readonly ready = computed(() => this.dataLanguage() !== null && this.all().length > 0 && this.generator() !== null);
   protected readonly error = signal<string | null>(null);
   protected readonly list = computed(() => filterAreaMods(this.all(), this.config(), this.search(), this.onlySelected()));
 
   constructor() {
+    import('./map-regex').then(
+      (generator) => this.generator.set(generator),
+      (e) => this.generatorError.set(String(e)),
+    );
+    // The result under the buttons stops matching the marks once they change, here or in the map
+    // check popup (review round 6).
+    // By content: a settings broadcast from the popup brings a new object with the same marks.
+    const marks = computed(() => JSON.stringify([this.config().profile, this.config().selectedStats]));
+    effect(() => {
+      marks();
+      untracked(() => this.regexResult.set(null));
+    });
     // Marks are kept by the mod text of the game language, and the stash search reads the item in
     // that language: list the mods and build the regex in it, again when it changes in the settings.
     effect(() => {
@@ -49,9 +63,8 @@ export class MapModsEditor {
       this.dataLanguage.set(null);
       this.error.set(null);
       this.regexResult.set(null);
-      Promise.all([loadGameData(lang), import('./map-regex')])
-        .then(([, generator]) => {
-          this.generator = generator;
+      loadGameData(lang)
+        .then(() => {
           // An older load of this language may finish while a newer one (after a switch back) waits.
           if (this.language() !== lang || gameDataLanguage() !== lang) return;
           this.all.set(allAreaMods());
@@ -96,9 +109,10 @@ export class MapModsEditor {
    */
   protected generateRegex(withWarnings: boolean): void {
     const language = this.dataLanguage();
-    if (!language || !this.generator) return;
+    const generator = this.generator();
+    if (!language || !generator) return;
     const config = this.config();
-    const regex = this.generator.mapRollingRegex(config, withWarnings ? ['d', 'w'] : ['d'], language);
+    const regex = generator.mapRollingRegex(config, withWarnings ? ['d', 'w'] : ['d'], language);
     // Nothing marked, or longer than the game takes (cut off, it could end inside a token): the
     // entry keeps its text.
     if (!regex.text || regex.tooLong) {
