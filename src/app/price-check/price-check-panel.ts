@@ -14,6 +14,7 @@ import {
   CURRENCY_COLOR_OTHER,
   CURRENCY_COLORS,
   DEFAULT_CURRENCY_OPTIONS,
+  FIT_RESIZE_WAIT_MS,
   ITEM_CHIP_SHORT_LABELS,
   ITEM_CHIPS_EXACT,
   MODS_PRESET_ID,
@@ -668,21 +669,54 @@ export class PriceCheckPanel {
     const width = size?.width ?? PRICE_CHECK_WIDTH;
     let frame = 0;
     let lastHeight = 0;
+    let pending = 0;
+    const wantedHeight = (scroller: HTMLElement) => {
+      const content = Array.from(scroller.children).reduce((sum, child) => {
+        const style = getComputedStyle(child);
+        return sum + child.getBoundingClientRect().height + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
+      }, 0);
+      const wanted = window.innerHeight - scroller.clientHeight + Math.ceil(content);
+      return Math.min(PRICE_CHECK_MAX_HEIGHT, Math.max(PRICE_CHECK_MIN_HEIGHT, wanted));
+    };
+    // The list does not fit until the window has grown to it: no scrollbar for those frames, or it
+    // shows for a moment and goes (FINDINGS F-49). Hidden at once, in the change's own frame (the
+    // fit itself waits for the next one); transparent, so the list keeps its width.
+    const scrollbar = (scroller: HTMLElement, shown: boolean) => (scroller.style.scrollbarColor = shown ? '' : 'transparent transparent');
     const fit = () => {
+      const now = this.filtersScroll()?.nativeElement;
+      if (now && wantedHeight(now) !== lastHeight) scrollbar(now, false);
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const scroller = this.filtersScroll()?.nativeElement;
         if (!scroller) return;
-        const content = Array.from(scroller.children).reduce((sum, child) => {
-          const style = getComputedStyle(child);
-          return sum + child.getBoundingClientRect().height + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
-        }, 0);
-        const wanted = window.innerHeight - scroller.clientHeight + Math.ceil(content);
-        const height = Math.min(PRICE_CHECK_MAX_HEIGHT, Math.max(PRICE_CHECK_MIN_HEIGHT, wanted));
-        if (height === lastHeight) return;
+        const height = wantedHeight(scroller);
+        if (height === lastHeight) {
+          if (!pending) scrollbar(scroller, true);
+          return;
+        }
         lastHeight = height;
-        void host.fitPopup('price-check', width, height).then((side) => this.popupSide.set(side));
+        pending++;
+        void host
+          .fitPopup('price-check', width, height)
+          .then((side) => this.popupSide.set(side))
+          .finally(() =>
+            afterResize(() => {
+              if (--pending === 0) scrollbar(scroller, true);
+            }),
+          );
       });
+    };
+    // The page's frame at the window's new size: the first frame after its resize, or after a
+    // moment when the size did not change (already at the game's bottom).
+    const afterResize = (done: () => void) => {
+      let timer = 0;
+      const finish = () => {
+        window.removeEventListener('resize', finish);
+        clearTimeout(timer);
+        requestAnimationFrame(done);
+      };
+      window.addEventListener('resize', finish);
+      timer = window.setTimeout(finish, FIT_RESIZE_WAIT_MS);
     };
     const observer = new MutationObserver(fit);
     effect(() => {

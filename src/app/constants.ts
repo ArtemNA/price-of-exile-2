@@ -143,8 +143,13 @@ export const MODS_PRESET_LABEL = 'Mods';
 export const PRICE_CHECK_WIDTH = 960;
 export const PRICE_CHECK_MIN_HEIGHT = 590;
 export const PRICE_CHECK_MAX_HEIGHT = 900;
-/** Asked by a theme whose price check is as tall as the game: the host clamps it to the game. */
+/**
+ * Asked by a theme whose price check is as tall as the game: the host clamps it to the game. Any
+ * smaller height keeps the window's top and stops at the game's bottom (host `geometry`).
+ */
 export const PRICE_CHECK_FULL_HEIGHT = 100_000;
+/** How long the list keeps its scrollbar hidden after a fit when the window's size did not change. */
+export const FIT_RESIZE_WAIT_MS = 150;
 
 /**
  * Price check stat filter headings in display order, and which EE2 filter tags go under each (F-54).

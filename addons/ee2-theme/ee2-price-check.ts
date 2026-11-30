@@ -121,9 +121,12 @@ export class Ee2PriceCheck extends PriceCheckPanel {
    */
   protected override themeWindowWidth(width: number): number {
     // The rate limiting panel, once opened, needs about as much room as the related items.
+    // The editor's room is there from the start for an item that has one: widening the window as
+    // it opens moved the window before the page drew it there, and the column jumped aside for a
+    // few frames (FINDINGS F-49).
     const beside = Math.max(
       this.relatedBeside() || this.showRateLimits() ? EE2_RELATED_WIDTH : EE2_RATE_TAB_WIDTH,
-      this.editorOpen() ? EE2_EDITOR_WIDTH : 0,
+      this.editorKind() ? EE2_EDITOR_WIDTH : 0,
       this.cardItem() ? EE2_CARD_WIDTH : 0,
     );
     return this.popupSide() === 'center' ? width + 2 * beside : width + beside;

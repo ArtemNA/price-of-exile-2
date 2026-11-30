@@ -8,6 +8,8 @@
 - Thin scrollbars in the theme's colour.
 - Ukrainian and Russian layout: the map check's mark columns no longer run together and its profile buttons stay in view; the update banner and the version row no longer break their labels in two.
 - The Graphite and EE2 price check could stay at the default size instead of the game's height, cutting off the listings.
+- Graphite and EE2: opening the sockets editor (runes, soul cores, idols) no longer makes the price check jump aside for a moment; the window already has room for it.
+- Our theme: the price check grows only downwards, down to the game's bottom, instead of jumping up as it grows (opening the sockets editor), and the list's scrollbar no longer flashes while the window catches up.
 
 ## v0.0.6
 

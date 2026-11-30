@@ -29,6 +29,9 @@
 //!                               `fits <window> oneline <selector>` also wants each text on one line
 //!   update <window> <version> [installed]  the page shows the update banner for that version (as an
 //!                               installed build: "Install and restart"), without asking GitHub
+//!   track <window> <ms> <selectors>  the page writes what it drew on each frame for that long: client
+//!                               size and the elements' boxes ("[test] track: …"); the popup's own moves
+//!                               are logged by the host as "[test] place <epoch ms> x y width height"
 //!   trade <search.json> <fetch.json>  the popup takes these trade site answers instead of asking the site
 //!   backdrop <window> <file>    the page draws this picture (a `data:` URL in the file) under itself,
 //!                               where a real game would show through its transparent parts (screenshots)
@@ -89,7 +92,7 @@ fn run(app: &AppHandle, line: &str) -> Result<(), String> {
             let shortcut = Shortcut::from_str(arg).map_err(|e| e.to_string())?;
             hotkeys::on_hotkey(app, &shortcut);
         }
-        "click" | "text" | "rect" | "hover" | "hover-shift" | "unhover" | "value" | "focus" | "erase" | "blur" | "press" | "selection" | "type" | "key" | "update" | "fits" => {
+        "click" | "text" | "rect" | "hover" | "hover-shift" | "unhover" | "value" | "focus" | "erase" | "blur" | "press" | "selection" | "type" | "key" | "update" | "fits" | "track" => {
             let (window, selector) = arg.split_once(' ').ok_or("expected: <window> <argument>")?;
             let event = format!("test-{command}");
             app.emit_to(window, &event, selector).map_err(|e| e.to_string())?;

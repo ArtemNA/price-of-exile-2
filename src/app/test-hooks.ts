@@ -160,6 +160,37 @@ export async function installTestHooks(): Promise<void> {
     setTestUpdate(found, kind === 'installed');
     void log(`[test] update banner for ${payload}`);
   });
+  // What the page draws, frame by frame, for a while (the window flashing as something opens):
+  // "<ms> <selector>[;<selector>…]". Each frame: the time (epoch ms, the host's `[test] place` lines
+  // use the same clock), the window's client size (physical px) and each element's box in physical
+  // px from the client's top left, "-" when absent, "s" after it when it scrolls with a visible
+  // scrollbar (a transparent thumb hides it). One line at the end: "[test] track: <frames>" with
+  // the frames separated by " | ".
+  await current.listen<string>('test-track', ({ payload }) => {
+    const space = payload.indexOf(' ');
+    const ms = Number(payload.slice(0, space));
+    const selectors = payload.slice(space + 1).split(';');
+    const frames: string[] = [];
+    const end = performance.now() + ms;
+    const frame = () => {
+      const scale = window.devicePixelRatio;
+      const px = (value: number) => Math.round(value * scale);
+      const boxes = selectors.map((selector) => {
+        const element = document.querySelector<HTMLElement>(selector);
+        if (!element) return '-';
+        const { left, top, right, bottom } = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        const thumb = style.scrollbarColor.match(/^(rgba?\([^)]*\)|\S+)/)?.[1] ?? '';
+        const hidden = thumb === 'transparent' || /^rgba\(.*,\s*0\)$/.test(thumb);
+        const scrolls = element.scrollHeight > element.clientHeight + 1 && style.overflowY !== 'visible' && !hidden;
+        return [left, top, right, bottom].map(px).join(',') + (scrolls ? 's' : '');
+      });
+      frames.push(`${Date.now()} ${px(window.innerWidth)}x${px(window.innerHeight)} ${boxes.join(' ')}`);
+      if (performance.now() < end) requestAnimationFrame(frame);
+      else void log(`[test] track: ${frames.join(' | ')}`);
+    };
+    requestAnimationFrame(frame);
+  });
   await current.listen<{ search: string; fetch: string }>('test-trade', ({ payload }) => {
     setTestTrade(payload);
     void log('[test] trade answers from files');

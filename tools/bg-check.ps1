@@ -642,6 +642,72 @@ if ([X.H]::RegisterHotKey([IntPtr]::Zero, 1, $MODS, $F20)) { Start-Sleep -Second
     $p = Shot $main.Hwnd "$shotPrefix-ui-$uiName-banner"; Write-Host "  $p"
   }
 
+  # 13. Opening the sockets editor goes straight to its final picture (owner, 0.0.4: "the whole app
+  # flashes, it changes size and position in a few milliseconds"). The page records every frame it
+  # draws (`track`), the host every move of the popup (`[test] place`); lined up by time, what the
+  # user sees at each moment is the page's last frame at the window's current place, clipped to the
+  # window (a frame laid out for the old size stands at the new place until the page draws again).
+  # EE2 layout: before the click one state; after it exactly one more, with the column where it was.
+  function Flash([string]$Name, [string]$Item, [string]$Click) {
+    Popup $Item
+    $w = Windows | Where-Object { $_.Title -like 'Price of Exile 2*popup' } | Select-Object -First 1
+    $wr = New-Object BgCheck.Win+RECT; [void][BgCheck.Win]::GetWindowRect($w.Hwnd, [ref]$wr)
+    $sels = if ($ee2Layout) { '.ee2-column;.ee2-editor.ee2-tippy' } else { 'body;[data-test=filters]' }
+    $n = LogCount
+    Send @("track popup 900 $sels"); Start-Sleep -Milliseconds 150
+    Send @("click popup $Click")
+    $line = (WaitLog '\[test\] track: ' 4000 $n).Line
+    if (-not $line) { Check "${Name}: frames recorded" $false; return }
+    $events = @(NewLog | Select-Object -Skip $n | ForEach-Object {
+        if ($_ -match '\[test\] place (\d+) (-?\d+) (-?\d+) (\d+) (\d+)') {
+          [pscustomobject]@{ T = [long]$Matches[1]; Win = @([int]$Matches[2], [int]$Matches[3], [int]$Matches[4], [int]$Matches[5]) } } })
+    $events += @(($line -replace '^.*\[test\] track: ', '') -split ' \| ' | ForEach-Object {
+        $parts = $_ -split ' '; [pscustomobject]@{ T = [long]$parts[0]; Client = $parts[1]; Boxes = $parts[2..($parts.Count - 1)] } })
+    $win = @($wr.L, $wr.T, ($wr.R - $wr.L), ($wr.B - $wr.T)); $frame = $null; $states = @()
+    foreach ($e in ($events | Sort-Object T)) {
+      if ($e.Win) { $win = $e.Win } else { $frame = $e }
+      if (-not $frame) { continue }
+      $seen = foreach ($b in $frame.Boxes) {
+        if ($b -eq '-') { '-'; continue }
+        $s = if ($b.EndsWith('s')) { ' scroll' } else { '' }
+        $v = $b.TrimEnd('s') -split ',' | ForEach-Object { [int]$_ }
+        $l = [math]::Max($win[0], $win[0] + $v[0]); $t = [math]::Max($win[1], $win[1] + $v[1])
+        $r = [math]::Min($win[0] + $win[2], $win[0] + $v[2]); $btm = [math]::Min($win[1] + $win[3], $win[1] + $v[3])
+        if ($r -le $l -or $btm -le $t) { 'off' } else { "$l,$t,$r,$btm$s" }
+      }
+      $key = $seen -join ' '
+      if (-not $states -or $states[-1].Key -ne $key) { $states += [pscustomobject]@{ Key = $key; T = $e.T; Win = ($win -join ',') } }
+    }
+    $t0 = $states[0].T
+    $story = ($states | ForEach-Object { "+$($_.T - $t0) ms win $($_.Win): $($_.Key)" }) -join ' => '
+    $moves = @($events | Where-Object { $_.Win }).Count
+    $first = ($states[0].Key -split ' ')[0]; $last = ($states[-1].Key -split ' ')[0]
+    $ok = $states.Count -eq 2 -and ($states[0].Key -split ' ')[1] -eq '-' -and $first -eq $last
+    # Ours opens its list inline and the window grows to it downwards only (owner, 2026-11-29: keep
+    # the top, stop at the game's bottom): the window's corner and the panel's top left never move,
+    # and the list's scrollbar never shows only to go away again.
+    if (-not $ee2Layout) {
+      $corners = @(@($wr.L, $wr.T) -join ',') + @($events | Where-Object { $_.Win } | ForEach-Object { ($_.Win[0..1]) -join ',' })
+      $panelCorners = @($states | ForEach-Object { (($_.Key -split ' ')[0] -split ',')[0..1] -join ',' })
+      $scrolls = @($states | ForEach-Object { $_.Key -match ' scroll$' })
+      $flicker = $false; for ($i = 1; $i -lt $scrolls.Count; $i++) { if ($scrolls[$i - 1] -and -not $scrolls[$i]) { $flicker = $true } }
+      $ok = @($corners | Select-Object -Unique).Count -eq 1 -and @($panelCorners | Select-Object -Unique).Count -eq 1 -and -not $flicker
+    }
+    $what = if ($ee2Layout) { 'one step from closed to open' } else { 'grows downwards, no scrollbar flash' }
+    Check "${Name}: $what (states $($states.Count), window moves $moves)" $ok $story
+    PopupShot "$shotPrefix-editor-open-$($Name -replace '\W+', '-')"
+  }
+  $editorButton = if ($ee2Layout) { '[data-test=editor-button]' } else { '[data-test=editor-toggle]' }
+  Flash 'sockets editor, centred' $bow $editorButton
+  if ($main) {
+    Send @('click main [data-test=section-overlay]'); Start-Sleep -Milliseconds 500
+    Send @('click main [data-test=position-opposite-cursor]'); Start-Sleep -Milliseconds 800
+    $wr = New-Object BgCheck.Win+RECT; [void][BgCheck.Win]::GetWindowRect($gameWin.Hwnd, [ref]$wr)
+    Send @("cursor $([int](($wr.L + 3 * $wr.R) / 4)) $([int](($wr.T + $wr.B) / 2))")
+    Flash 'sockets editor, on the right' $bow $editorButton
+    Send @('click main [data-test=position-center]'); Start-Sleep -Milliseconds 500
+  }
+
   # The user may switch windows meanwhile: what matters is that none of ours came to the front.
   $front = [BgCheck.Win]::GetForegroundWindow(); $frontPid = 0; [void][BgCheck.Win]::GetWindowThreadProcessId($front, [ref]$frontPid)
   Check 'no window of the test came to the front of the user' (-not ($procs | Where-Object { $_.Id -eq $frontPid })) "front pid $frontPid"

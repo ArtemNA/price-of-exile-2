@@ -113,6 +113,9 @@ pub const DPI_REPOSITION_DELAY: Duration = Duration::from_millis(80);
 pub const POPUP_MARGIN_LOGICAL: f64 = 24.0;
 /// The popup's top edge sits this share of the game height below the game's top.
 pub const POPUP_TOP_RATIO: f64 = 0.1;
+/// A theme whose price check is as tall as the game asks this height or more (the page's
+/// PRICE_CHECK_FULL_HEIGHT); any other asked height keeps the top above.
+pub const PRICE_CHECK_FULL_HEIGHT_LOGICAL: f64 = 100_000.0;
 
 /// Chat commands (APT `text-box.ts`): the last whisper partner, at the start or end of a command.
 pub const CHAT_PLACEHOLDER_LAST: &str = "@last";

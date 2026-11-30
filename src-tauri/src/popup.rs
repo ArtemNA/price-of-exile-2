@@ -5,8 +5,8 @@ use tauri::{AppHandle, Manager};
 use crate::constants::{
     DPI_REPOSITION_DELAY, FOCUS_RETRY_DELAY, ITEM_CHECK_HEIGHT_LOGICAL, ITEM_CHECK_WIDTH_LOGICAL,
     POE_PANEL_WIDTH_RATIO, POPUP_HEIGHT_LOGICAL, POPUP_MARGIN_LOGICAL, POPUP_TOP_RATIO,
-    POPUP_WIDTH_LOGICAL, POPUP_WINDOW as LABEL, STASH_PANEL_HEIGHT_LOGICAL,
-    STASH_PANEL_WIDTH_LOGICAL,
+    POPUP_WIDTH_LOGICAL, POPUP_WINDOW as LABEL, PRICE_CHECK_FULL_HEIGHT_LOGICAL,
+    STASH_PANEL_HEIGHT_LOGICAL, STASH_PANEL_WIDTH_LOGICAL,
 };
 use crate::hotkeys::CheckTarget;
 use crate::platform::{self, Point, Rect};
@@ -96,11 +96,20 @@ pub fn geometry(
     let (logical_width, logical_height) = size;
     let margin = px(POPUP_MARGIN_LOGICAL);
     let width = px(logical_width).min(game.width - 2 * margin).max(0);
-    // Asked taller than the game (a theme whose price check is as tall as the game): the whole
-    // game height, top to bottom, without margins.
-    let full_height = target == CheckTarget::PriceCheck && px(logical_height) >= game.height;
+    // A theme whose price check is as tall as the game: the whole game height, top to bottom,
+    // without margins.
+    let full_height =
+        target == CheckTarget::PriceCheck && logical_height >= PRICE_CHECK_FULL_HEIGHT_LOGICAL;
+    // Any other price check keeps its top and grows downwards only, down to the game's bottom
+    // margin: moving the top up as it grew showed the page's old frame at the new place for a few
+    // frames (FINDINGS F-49).
+    let price_top = ((game.height as f64 * POPUP_TOP_RATIO).round() as i32).max(margin);
     let height = if full_height {
         game.height
+    } else if target == CheckTarget::PriceCheck {
+        px(logical_height)
+            .min(game.height - margin - price_top)
+            .max(0)
     } else {
         px(logical_height).min(game.height - 2 * margin).max(0)
     };
@@ -118,14 +127,15 @@ pub fn geometry(
         };
         x.min(max).max(min)
     };
-    let top = match target {
-        CheckTarget::PriceCheck => (game.height as f64 * POPUP_TOP_RATIO).round() as i32,
-        CheckTarget::ItemCheck | CheckTarget::StashSearch => (game.height - height) / 2,
-    };
-    let y = if full_height {
-        game.y
-    } else {
-        game.y + top.min(game.height - margin - height).max(margin)
+    let y = match target {
+        _ if full_height => game.y,
+        CheckTarget::PriceCheck => game.y + price_top,
+        CheckTarget::ItemCheck | CheckTarget::StashSearch => {
+            game.y
+                + ((game.height - height) / 2)
+                    .min(game.height - margin - height)
+                    .max(margin)
+        }
     };
     Rect {
         x,
@@ -258,28 +268,31 @@ mod tests {
     }
 
     #[test]
-    fn exactly_the_game_height_is_full_height_but_only_for_the_price_check() {
-        let price = geometry(
+    fn only_the_full_height_ask_takes_the_whole_game() {
+        // Our own price check asking the game's height or more keeps its top and stops at the
+        // bottom margin (FINDINGS F-49): it grows downwards, never up.
+        for asked in [1079.0, 1080.0, 5000.0] {
+            let ours = geometry(
+                GAME,
+                Point { x: 1700, y: 300 },
+                1.0,
+                CheckTarget::PriceCheck,
+                (960.0, asked),
+                false,
+                PANEL,
+            );
+            assert_eq!((ours.y, ours.height), (108, 1080 - 108 - 24));
+        }
+        let grown = geometry(
             GAME,
             Point { x: 1700, y: 300 },
             1.0,
             CheckTarget::PriceCheck,
-            (460.0, 1080.0),
+            (960.0, 900.0),
             false,
             PANEL,
         );
-        assert_eq!((price.y, price.height), (0, 1080));
-        // Our own price check asks less than the game: margins and the top anchor as before.
-        let ours = geometry(
-            GAME,
-            Point { x: 1700, y: 300 },
-            1.0,
-            CheckTarget::PriceCheck,
-            (960.0, 1079.0),
-            false,
-            PANEL,
-        );
-        assert_eq!((ours.y, ours.height), (24, 1080 - 48));
+        assert_eq!((grown.y, grown.height), (108, 900));
         // The item / map check keeps its margins even when it asks more than the game.
         let item = geometry(
             GAME,
@@ -351,7 +364,7 @@ mod tests {
         );
         assert_eq!(
             (fitted.x, fitted.y, fitted.width, fitted.height),
-            (124, 74, 752, 552)
+            (124, 50 + 60, 752, 600 - 60 - 24)
         );
     }
 
@@ -443,6 +456,19 @@ fn place(window: &tauri::WebviewWindow, hwnd: platform::RawHwnd, rect: Rect, sca
         .scale_factor()
         .is_ok_and(|old| (old - scale).abs() > f64::EPSILON);
     platform::show_no_activate(hwnd, rect);
+    // The test's `track` command lines the page's frames up with these moves (same clock).
+    if platform::is_test_instance() {
+        let ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis());
+        log::info!(
+            "[test] place {ms} {} {} {} {}",
+            rect.x,
+            rect.y,
+            rect.width,
+            rect.height
+        );
+    }
     if moved_scale {
         std::thread::spawn(move || {
             std::thread::sleep(DPI_REPOSITION_DELAY);
