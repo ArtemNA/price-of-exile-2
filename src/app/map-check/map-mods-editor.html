@@ -22,6 +22,39 @@
   </div>
 </div>
 
+<div class="flex flex-col gap-1">
+  <div class="flex flex-wrap items-center gap-2 whitespace-nowrap">
+    <span class="text-muted" [title]="'A stash search that skips waystones with the marked mods of this profile, added to the &quot;{0}&quot; group' | tr: groupName">{{ 'Stash regex for map rolling' | tr }}</span>
+    <button class="h-7 border border-line-strong bg-raised px-2.5 hover:border-gold disabled:opacity-50" data-test="regex-no-warning"
+      [disabled]="!ready()" [title]="ready() ? '' : ('Loading the game data…' | tr)" (click)="generateRegex(true)">{{ 'Without warning or deadly' | tr }}</button>
+    <button class="h-7 border border-line-strong bg-raised px-2.5 hover:border-gold disabled:opacity-50" data-test="regex-no-deadly"
+      [disabled]="!ready()" [title]="ready() ? '' : ('Loading the game data…' | tr)" (click)="generateRegex(false)">{{ 'Without deadly' | tr }}</button>
+  </div>
+  @if (regexResult(); as result) {
+    @if (!result.text && !result.missing.length) {
+      <p class="text-muted" data-test="regex-result">{{ 'No mods with these marks in this profile; the stash search entry is unchanged.' | tr }}</p>
+    } @else if (!result.text) {
+      <p class="text-muted" data-test="regex-result">{{ 'The stash search entry is unchanged.' | tr }}</p>
+    } @else if (result.tooLong) {
+      <p class="flex min-w-0 items-baseline gap-2 text-warn" data-test="regex-result">
+        <code class="min-w-0 truncate" [title]="result.text">{{ result.text }}</code>
+        <span class="flex-none tabular-nums">{{ result.text.length }}/{{ maxLength }}</span>
+      </p>
+      <p class="text-warn">{{ 'Longer than the game takes: mark fewer mods. The stash search entry is unchanged.' | tr }}</p>
+    } @else {
+      <p class="flex min-w-0 items-baseline gap-2 text-muted" data-test="regex-result">
+        <span class="flex-none">{{ (result.updated ? 'Updated in "{0}" as "{1}":' : 'Added to "{0}" as "{1}":') | tr: groupName : result.name }}</span>
+        <code class="min-w-0 truncate text-bright" [title]="result.text">{{ result.text }}</code>
+        <span class="flex-none tabular-nums">{{ result.text.length }}/{{ maxLength }}</span>
+      </p>
+    }
+    @if (result.missing.length) {
+      <p class="text-warn" data-test="regex-missing" [title]="result.missing.join('
+')">{{ 'Not in the regex (no token: wording no longer in the game, or nothing unique in it): {0}' | tr: result.missing.length }}</p>
+    }
+  }
+</div>
+
 <div class="flex items-center border-b border-line pb-1 text-muted">
   <span class="flex-1 px-2">{{ 'Mod (found: {0})' | tr: list().length }}</span>
   @for (column of columns; track column.decision) {

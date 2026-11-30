@@ -623,6 +623,41 @@ if ([X.H]::RegisterHotKey([IntPtr]::Zero, 1, $MODS, $F20)) { Start-Sleep -Second
     Check "layout ($uiName): the map check's mark columns hold their names" ($columns -like 'ok 3') "$columns"
     $profiles = Fits '[data-test^=map-profile-]'
     Check "layout ($uiName): the map check's profile buttons I-III are all in view" ($profiles -like 'ok 3') "$profiles"
+    # The map rolling regex buttons (stage 18): with the default marks of the game language (en: one
+    # deadly, five warning), the first click adds the profile's entry to "Map rolling", named in the
+    # interface language; the next click only updates its text. The settings file shows what was written.
+    $regexButtons = Fits '[data-test^=regex-no-]'
+    Check "layout ($uiName): the regex buttons hold their names" ($regexButtons -like 'ok 2') "$regexButtons"
+    function RegexClick([string]$Button) {
+      # The buttons wait for the game data: click until a result line shows.
+      for ($i = 0; $i -lt 15; $i++) {
+        Send @("click main [data-test=$Button]"); Start-Sleep -Milliseconds 700
+        $n = LogCount
+        Send @('text main [data-test=regex-result]')
+        $line = (WaitLog '\[test\] text \[data-test=regex-result\]: ' 3000 $n).Line -replace '^.*regex-result\]: ', ''
+        if ($line -and $line -ne 'no such element') { return $line }
+      }
+      '<no result>'
+    }
+    function RollingEntries { @(([IO.File]::ReadAllText($settingsFile) | ConvertFrom-Json).settings.stashSearch | Where-Object title -eq 'Map rolling' | ForEach-Object { $_.entries }) }
+    $before = (RollingEntries).Count
+    $deadly1 = RegexClick 'regex-no-deadly'
+    $warn1 = RegexClick 'regex-no-warning'
+    $deadly2 = RegexClick 'regex-no-deadly'
+    $warn2 = RegexClick 'regex-no-warning'
+    $n = LogCount
+    Send @('text main [data-test=regex-missing]')
+    $missing = (WaitLog '\[test\] text \[data-test=regex-missing\]: ' 3000 $n).Line -replace '^.*regex-missing\]: ', ''
+    $added = @(RollingEntries | Select-Object -Skip $before)
+    $names = ($added | ForEach-Object { $_.name }) -join ' / '
+    $nameRe = if ($uiName -in 'uk', 'ru') { '^\S+ deadly 1 / \S+ warn-deadly 1$' } else { '^Non-deadly 1 / Non warn-deadly 1$' }
+    Check "regex buttons ($uiName): two entries for profile 1, named in the interface language" ($added.Count -eq 2 -and $names -match $nameRe -and $names -notmatch $(if ($uiName -in 'uk', 'ru') { 'Non' } else { '^$' })) "before $before, added: $names"
+    $codes = @($deadly1, $warn1) | ForEach-Object { if ($_ -match '("!.*")') { $Matches[1] } else { '' } }
+    Check "regex buttons ($uiName): one deadly token, six with the warnings, as written" ($codes[0] -match '^"![^|]+"$' -and ($codes[1] -split '\|').Count -eq 6 -and $added[0].text -eq $codes[0] -and $added[1].text -eq $codes[1]) "$($codes -join ' ; ') | saved: $(($added | ForEach-Object { $_.text }) -join ' ; ')"
+    Check "regex buttons ($uiName): the second click says updated, not added" ($codes[0] -and $codes[1] -and $deadly2 -ne $deadly1 -and $warn2 -ne $warn1 -and $deadly2.Contains($codes[0]) -and $warn2.Contains($codes[1])) "$deadly1 => $deadly2"
+    Check "regex buttons ($uiName): no mark of the game language is left out" ($missing -eq 'no such element') "$missing"
+    $regexRow = Fits '[data-test=regex-result] > span'
+    Check "layout ($uiName): the regex result's label and length stay in view (the regex itself may be cut, with the whole of it in its title)" ($regexRow -like 'ok 2') "$regexRow"
     $p = Shot $main.Hwnd "$shotPrefix-ui-$uiName-map-check"; Write-Host "  $p"
     # The version row at its fullest: the portable dev build ("· portable") with an update found
     # (its "install it on the left" text).

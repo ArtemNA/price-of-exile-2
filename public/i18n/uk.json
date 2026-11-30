@@ -794,6 +794,17 @@
     "Found {0} groups with {1} searches. They replace yours.": "Знайдено груп: {0}, пошуків: {1}. Вони замінять ваші.",
     "Found {0} marked map mods (profile {1}). They replace yours.": "Знайдено позначених модів мап: {0} (профіль {1}). Вони замінять ваші.",
     "Replace": "Замінити",
-    "Cancel": "Скасувати"
+    "Cancel": "Скасувати",
+    "Stash regex for map rolling": "Регекс сховища для ролінгу мап",
+    "A stash search that skips waystones with the marked mods of this profile, added to the \"{0}\" group": "Пошук у сховищі, що пропускає вейстоуни з позначеними модами цього профілю; додається в групу «{0}»",
+    "Without warning or deadly": "Без warning і deadly",
+    "Without deadly": "Без deadly",
+    "Loading the game data…": "Завантаження даних гри…",
+    "No mods with these marks in this profile; the stash search entry is unchanged.": "У цьому профілі немає модів з такими позначками; запис пошуку у сховищі не змінено.",
+    "The stash search entry is unchanged.": "Запис пошуку у сховищі не змінено.",
+    "Longer than the game takes: mark fewer mods. The stash search entry is unchanged.": "Довше, ніж приймає гра: позначте менше модів. Запис пошуку у сховищі не змінено.",
+    "Updated in \"{0}\" as \"{1}\":": "Оновлено в «{0}» як «{1}»:",
+    "Added to \"{0}\" as \"{1}\":": "Додано в «{0}» як «{1}»:",
+    "Not in the regex (no token: wording no longer in the game, or nothing unique in it): {0}": "Не ввійшли в регекс (немає токена: формулювання вже немає в грі або в ньому нічого унікального): {0}"
   }
 }

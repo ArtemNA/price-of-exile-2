@@ -11,7 +11,7 @@
 import { STATS_ITERATOR } from '@/assets/data';
 import type { MapCheckConfig } from '@/web/map-check/common';
 import { STASH_SEARCH_MAX_LENGTH } from '../constants';
-import type { Decision } from './map-check';
+import { type Decision, markLanguage } from './map-check';
 import { MAP_SEARCH_LINES } from './map-search-lines';
 
 /**
@@ -312,12 +312,17 @@ export interface MapRegex {
   tooLong: boolean;
 }
 
-/** Excludes waystones with any mod marked one of `decisions` in the current profile. */
+/**
+ * Excludes waystones with any mod marked one of `decisions` in the current profile. Marks of the
+ * other game language are left out (the default marks hold both, as the map check's own outdated
+ * check does): the game shows a waystone in one language.
+ */
 export function mapRollingRegex(config: MapCheckConfig, decisions: Decision[], language: string): MapRegex {
   const tokens = new Set<string>();
   const missing: string[] = [];
   for (const entry of config.selectedStats) {
     if (!decisions.includes(entry.decision[config.profile - 1] as Decision)) continue;
+    if (markLanguage(entry.matcher) !== language) continue;
     const token = mapModToken(entry.matcher, language);
     if (token) tokens.add(token);
     else missing.push(entry.matcher);

@@ -539,6 +539,15 @@ export const POE1_STASH_SEARCH_TEXTS: Record<string, string> = {
   '"Map Device" "Rarity: Normal"': '"Rarity: Normal"',
   'Tane Laboratory': 'Trials:',
 };
+/**
+ * Names of the map rolling entries (owner, 27.11.2026), each followed by the profile number: the
+ * interface language names an entry once, when it is made.
+ */
+export const MAP_ROLLING_ENTRY_NAMES: Record<UiLang, { deadly: string; warnDeadly: string }> = {
+  en: { deadly: 'Non-deadly', warnDeadly: 'Non warn-deadly' },
+  uk: { deadly: 'Без deadly', warnDeadly: 'Без warn-deadly' },
+  ru: { deadly: 'Без deadly', warnDeadly: 'Без warn-deadly' },
+};
 /** The game's stash search takes at most this many characters (APT marks longer texts red). */
 export const STASH_SEARCH_MAX_LENGTH = 250;
 

@@ -794,6 +794,17 @@
     "Found {0} groups with {1} searches. They replace yours.": "Найдено групп: {0}, поисков: {1}. Они заменят ваши.",
     "Found {0} marked map mods (profile {1}). They replace yours.": "Найдено отмеченных модов карт: {0} (профиль {1}). Они заменят ваши.",
     "Replace": "Заменить",
-    "Cancel": "Отмена"
+    "Cancel": "Отмена",
+    "Stash regex for map rolling": "Регекс тайника для роллинга карт",
+    "A stash search that skips waystones with the marked mods of this profile, added to the \"{0}\" group": "Поиск в тайнике, пропускающий путевые камни с отмеченными модами этого профиля; добавляется в группу «{0}»",
+    "Without warning or deadly": "Без warning и deadly",
+    "Without deadly": "Без deadly",
+    "Loading the game data…": "Загрузка данных игры…",
+    "No mods with these marks in this profile; the stash search entry is unchanged.": "В этом профиле нет модов с такими отметками; запись поиска в тайнике не изменена.",
+    "The stash search entry is unchanged.": "Запись поиска в тайнике не изменена.",
+    "Longer than the game takes: mark fewer mods. The stash search entry is unchanged.": "Длиннее, чем принимает игра: отметьте меньше модов. Запись поиска в тайнике не изменена.",
+    "Updated in \"{0}\" as \"{1}\":": "Обновлено в «{0}» как «{1}»:",
+    "Added to \"{0}\" as \"{1}\":": "Добавлено в «{0}» как «{1}»:",
+    "Not in the regex (no token: wording no longer in the game, or nothing unique in it): {0}": "Не вошли в регекс (нет токена: формулировки больше нет в игре или в ней нет ничего уникального): {0}"
   }
 }

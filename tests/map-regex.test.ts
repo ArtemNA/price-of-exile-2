@@ -4,10 +4,11 @@
 // owner's probe (FINDINGS F-47); the extracted text is checked in map-search-lines.test.ts.
 import * as fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { allAreaMods } from '../src/app/map-check/map-check';
+import { allAreaMods, type Decision } from '../src/app/map-check/map-check';
 import { mapLines, mapModToken, mapRollingRegex, normalise } from '../src/app/map-check/map-regex';
+import { MAP_ROLLING_GROUP, mapRollingEntryName, withMapRollingEntry } from '../src/app/map-check/map-rolling-entry';
 import { MAP_SEARCH_LINES } from '../src/app/map-check/map-search-lines';
-import { STASH_SEARCH_MAX_LENGTH } from '../src/app/constants';
+import { DEFAULT_MAP_CHECK, DEFAULT_STASH_SEARCH, STASH_SEARCH_MAX_LENGTH } from '../src/app/constants';
 import { loadGameDataInLanguage } from './game-data';
 
 const FIXTURES = 'tests/fixtures/waystones';
@@ -236,6 +237,17 @@ describe('map rolling regex, marks to text', () => {
     expect(mapRollingRegex(config([]), ['d'], 'en').tooLong).toBe(false);
   });
 
+  it.each(['en', 'ru'])('the default marks hold both languages: only those of the game language (%s) count', async (lang) => {
+    await loadGameDataInLanguage(lang);
+    const own = DEFAULT_MAP_CHECK.selectedStats.filter((mark) => (lang === 'ru') === /[а-яё]/i.test(mark.matcher));
+    for (const decisions of [['d'], ['d', 'w']] as Decision[][]) {
+      const regex = mapRollingRegex(DEFAULT_MAP_CHECK, decisions, lang);
+      expect(regex.missing).toEqual([]);
+      const tokens = own.filter((mark) => decisions.includes(mark.decision[0] as Decision)).map((mark) => mapModToken(mark.matcher, lang)!);
+      expect(regex.text).toBe(`"!${[...new Set(tokens)].sort().join('|')}"`);
+    }
+  });
+
   it('a mod the game shows signed and with its range is still excluded', async () => {
     await loadGameDataInLanguage('en');
     const regex = alternatives(mapRollingRegex(config([['#% Monster Elemental Resistances', 'd--'], ['Monsters have #% Critical Damage Bonus', 'd--']]), ['d'], 'en').text);
@@ -250,5 +262,55 @@ describe('map rolling regex, marks to text', () => {
     const regex = mapRollingRegex(config(many), ['d'], 'en');
     expect(regex.text.length).toBeGreaterThan(STASH_SEARCH_MAX_LENGTH);
     expect(regex.tooLong).toBe(true);
+  });
+});
+
+describe('the "Map rolling" stash search group', () => {
+  const groups = () => structuredClone(DEFAULT_STASH_SEARCH);
+  const rolling = (out: ReturnType<typeof groups>) => out.find((g) => g.title === MAP_ROLLING_GROUP)!;
+
+  it('adds the entry, then replaces its text on the next click', () => {
+    const once = withMapRollingEntry(groups(), 'Non-deadly 1', '"!a|b"');
+    expect(rolling(once).entries.at(-1)).toEqual({ id: 5, name: 'Non-deadly 1', text: '"!a|b"', hotkey: null });
+    const twice = withMapRollingEntry(once, 'Non-deadly 1', '"!c"');
+    expect(rolling(twice).entries.length).toBe(rolling(once).entries.length);
+    expect(rolling(twice).entries.at(-1)?.text).toBe('"!c"');
+    // The presets around it are untouched.
+    expect(rolling(twice).entries.slice(0, -1)).toEqual(rolling(groups()).entries);
+    expect(twice.find((g) => g.title === 'Dump sorting')).toEqual(groups()[1]);
+  });
+
+  it('keeps three pairs, named once in the interface language, however often the buttons are clicked', () => {
+    let out = groups();
+    const defaults = rolling(out).entries.length;
+    // First round in English, then the interface language changes: the same six entries get updated.
+    (['en', 'uk', 'ru'] as const).forEach((language, round) => {
+      for (const profile of [1, 2, 3]) {
+        for (const withWarnings of [false, true]) {
+          const { name, known } = mapRollingEntryName(withWarnings, profile, language);
+          out = withMapRollingEntry(out, name, `"!r${round}"`, known);
+        }
+      }
+    });
+    const entries = rolling(out).entries.slice(defaults);
+    expect(entries.map((e) => e.name)).toEqual(['Non-deadly 1', 'Non warn-deadly 1', 'Non-deadly 2', 'Non warn-deadly 2', 'Non-deadly 3', 'Non warn-deadly 3']);
+    expect(entries.every((e) => e.text === '"!r2"')).toBe(true);
+    expect(new Set(entries.map((e) => e.id)).size).toBe(6);
+  });
+
+  it('names a new entry in the interface language', () => {
+    const { name, known } = mapRollingEntryName(true, 2, 'uk');
+    const out = withMapRollingEntry(groups(), name, '"!a"', known);
+    expect(rolling(out).entries.at(-1)?.name).toBe('Без warn-deadly 2');
+    // A later click in English finds it by its Ukrainian name.
+    const en = mapRollingEntryName(true, 2, 'en');
+    const again = withMapRollingEntry(out, en.name, '"!b"', en.known);
+    expect(rolling(again).entries.at(-1)).toMatchObject({ name: 'Без warn-deadly 2', text: '"!b"' });
+    expect(rolling(again).entries.length).toBe(rolling(out).entries.length);
+  });
+
+  it('makes the group when the user removed it', () => {
+    const out = withMapRollingEntry(groups().slice(1), 'Non-deadly 2', '"!a"');
+    expect(out.at(-1)).toEqual({ id: 3, title: 'Map rolling', enableHotkeys: true, entries: [{ id: 1, name: 'Non-deadly 2', text: '"!a"', hotkey: null }] });
   });
 });
