@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.0.7
 
+- Map check settings: two buttons, "Without warning or deadly" and "Without deadly", put a stash search into the "Map rolling" group that dims every waystone with a mod marked in the current profile and keeps the others lit (one pair of entries per profile, named once in your interface language and updated on each click). Built from the game's own text in the game's language; a search longer than the game takes (250 characters) is not written, mark fewer mods.
+- A mark now covers every wording the map check shows as that one mod ("Area / Map / Your Maps contain an additional Strongbox"): the map check, the editor and the stash search agree, and marking one wording replaces the mark on the others in that profile.
 - Number fields keep their number when you click into them, and Backspace erases it digit by digit; clear a stat's minimum or maximum to search without that bound.
 - The first click into a number field selects the whole number, so typing replaces it; after that the mouse places the caret or selects part of it, and Ctrl+A selects it all.
 - A price check opened right after a map check no longer comes up squeezed, and the map check no longer flashes a scrollbar as it opens.
