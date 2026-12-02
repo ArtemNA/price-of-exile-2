@@ -68,7 +68,7 @@ export function parseModInfoLine(
         break;
     }
   } else {
-    const match = modText.match(_$.MODIFIER_LINE);
+    const match = matchModifierLine(modText);
     if (!match) {
       throw new Error("Invalid regex for mod info line");
     }
@@ -165,6 +165,22 @@ export function parseModInfoLine(
   }
 
   return { type, generation, name, tier, rank, tags, rollIncr };
+}
+
+// [port] The game may put the mod's level beside the tier or rank, or alone: " (Tier: 1, Lvl: 75)",
+// " (Rank: 1, Lvl: 75)", " (Lvl: 75)" (ClientStrings ModDescriptionLineTierLevel / RankLevel /
+// Level; ru " (Ранг: 1, Ур.: 75)", " (Ур.: 75)"). EE2's MODIFIER_LINE knows only the tier and the
+// rank and threw on these, so the level is dropped (nothing reads it) and the line matched again.
+const LEVEL_BESIDE = /,\s*[^,():]+:\s*\d+\)$/;
+const LEVEL_ALONE = /\s*\([^,():]+:\s*\d+\)$/;
+
+function matchModifierLine(modText: string): RegExpMatchArray | null {
+  return (
+    modText.match(_$.MODIFIER_LINE) ??
+    (LEVEL_BESIDE.test(modText)
+      ? modText.replace(LEVEL_BESIDE, ")").match(_$.MODIFIER_LINE)
+      : modText.replace(LEVEL_ALONE, "").match(_$.MODIFIER_LINE))
+  );
 }
 
 export function isModInfoLine(line: string): boolean {

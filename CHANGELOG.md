@@ -10,6 +10,7 @@
 - The Graphite and EE2 price check could stay at the default size instead of the game's height, cutting off the listings.
 - Graphite and EE2: opening the sockets editor (runes, soul cores, idols) no longer makes the price check jump aside for a moment; the window already has room for it.
 - Our theme: the price check grows only downwards, down to the game's bottom, instead of jumping up as it grows (opening the sockets editor), and the list's scrollbar no longer flashes while the window catches up.
+- Map check and price check no longer fail on a mod header that shows the mod's level next to its tier or rank ("(Tier: 1, Lvl: 75)", "(Lvl: 75)").
 - Less memory: the app asks its WebView2 windows (settings, price check, notifications, built-in browser) to keep a small working set, so memory they do not use right now goes back to the system. WebView2 runtimes too old for this keep working as before.
 
 ## v0.0.6

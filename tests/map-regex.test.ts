@@ -12,6 +12,7 @@ import { MAP_ROLLING_GROUP, mapRollingEntryName, withMapRollingEntry } from '../
 import { MAP_SEARCH_LINES } from '../src/app/map-check/map-search-lines';
 import { DEFAULT_MAP_CHECK, DEFAULT_STASH_SEARCH, STASH_SEARCH_MAX_LENGTH } from '../src/app/constants';
 import { loadGameDataInLanguage } from './game-data';
+import { affixHeaders, INSTILLED, withFirstHeader, withInstilled } from './waystone-texts';
 
 const FIXTURES = 'tests/fixtures/waystones';
 const DESCRIPTION: Record<string, string> = {
@@ -305,6 +306,52 @@ describe.each(['en', 'ru'])('map rolling regex, %s', (lang) => {
       }
     }
   }, 120_000);
+
+  it('the map check and the regex agree on waystones under every header the game writes on them, and with instilled Delirium', async () => {
+    await loadGameDataInLanguage(lang);
+    // Headers: tests/waystone-headers.test.ts (Fractured, Desecrated, a level beside the tier or
+    // rank). Instilled Delirium: game mods InstilledMapDelirium1-9 add "Players in Area are #%
+    // Delirious" and one of these stats, in an "Enhancement" section; each wording of the stat.
+    const instilledIds = new Set([
+      'map_number_of_magic_packs_+%', 'map_pack_size_+%', 'map_item_drop_rarity_+%', 'map_number_of_rare_packs_+%',
+      'map_map_item_drop_chance_+%', 'map_tower_augment_quantity_+%', 'map_delirium_splinter_stack_size_+%',
+      'map_rare_monster_additional_modifier_chance_%_with_rollover', 'map_unique_monster_num_additional_modifiers',
+      // en: EE2 merges map_item_drop_rarity_+% into the item rarity stat (same lines).
+      'base_item_found_rarity_+%',
+    ]);
+    const stats = fs.readFileSync(`public/data/${lang}/stats.ndjson`, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+    const instilled = stats.filter((stat) => instilledIds.has(stat.id));
+    expect(instilled.length).toBeGreaterThanOrEqual(instilledIds.size - 1);
+    const [delirious] = INSTILLED[lang].lines;
+    const waystones = [
+      ...affixHeaders(lang).map((header) => withFirstHeader(lang, header)),
+      ...instilled.flatMap((stat) =>
+        stat.matchers.map((m: { string: string; value?: number }) => withInstilled(lang, [delirious, ...m.string.replaceAll('#', String(m.value ?? 8)).split('\n')])),
+      ),
+    ];
+    const marks = (matcher: string) => ({ profile: 1, showNewStats: false, selectedStats: [{ matcher, decision: 'd--' }] });
+    const mods = [...new Set(allAreaMods().map((mod) => mod.matchStr))];
+    const regexes = new Map(mods.map((mod) => [mod, alternatives(mapRollingRegex(marks(mod), ['d'], lang).text)]));
+    const wrong: string[] = [];
+    let unread = 0;
+    for (const text of waystones) {
+      const parsed = parseClipboard(text);
+      expect(parsed.isOk(), text).toBe(true);
+      // A wording the map check does not read ("… in your Maps"): no judge for it.
+      if (mapCheckView(parsed._unsafeUnwrap(), marks('')).unknown.length) {
+        unread++;
+        continue;
+      }
+      const lines = searchedLines(lang, text);
+      for (const mod of mods) {
+        const shown = mapCheckView(parsed._unsafeUnwrap(), marks(mod)).stats.some((stat) => stat.decision === 'd');
+        const dimmed = lines.some((line) => regexes.get(mod)!.test(line));
+        if (shown !== dimmed) wrong.push(`marked "${mod}": map check ${shown ? 'marked' : 'clean'}, stash ${dimmed ? 'dimmed' : 'lit'}, on ${lines.find((l) => l.startsWith('{ '))} … ${lines.filter((l) => !l.startsWith('{ ')).slice(-8).join(' / ')}`);
+      }
+    }
+    expect(waystones.length - unread).toBeGreaterThan(affixHeaders(lang).length + 10);
+    expect(wrong).toEqual([]);
+  }, 300_000);
 });
 
 describe('map rolling regex, marks to text', () => {
