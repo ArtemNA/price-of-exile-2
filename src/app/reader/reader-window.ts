@@ -21,10 +21,20 @@ interface LabelsEvent {
   template: `
     <div class="relative h-full w-full font-sans" data-test="reader">
       @for (label of placed(); track $index) {
-        <span class="absolute left-1 flex items-center whitespace-nowrap rounded-[3px] border px-1.5 text-[12px] font-semibold tabular-nums [text-shadow:0_1px_2px_#000]"
+        <span class="absolute left-1 flex items-center whitespace-nowrap rounded-[3px] border px-1.5 text-[13px] font-semibold tabular-nums [text-shadow:0_1px_2px_#000]"
           data-test="reader-label"
           [class]="label.kind === 'price' ? 'border-frame bg-panel/85 text-gold-soft' : 'border-line bg-panel/70 text-muted'"
-          [style.top.px]="label.top" [style.height.px]="label.height">{{ label.text }}</span>
+          [style.top.px]="label.top" [style.height.px]="label.height">
+          @if (label.parts?.length) {
+            @for (part of label.parts; track $index) {
+              <span class="flex items-center gap-0.5" [class.ml-1.5]="part.each" [class.text-muted]="part.each" [class.font-normal]="part.each"
+                ><span>{{ part.each ? '(' : '' }}{{ part.amount }}</span
+                >@if (part.icon) {<img [src]="part.icon" [alt]="part.currency" [title]="part.currency" [class]="part.each ? 'h-4 w-4 object-contain' : 'h-5 w-5 object-contain'" data-test="reader-currency" />} @else {<span>{{ part.currency }}</span>}<span>{{ part.each ? ')' : '' }}</span></span>
+            }
+          } @else {
+            {{ label.text }}
+          }
+        </span>
       }
     </div>
   `,
@@ -44,8 +54,8 @@ export class ReaderWindow {
     this.placed.set(
       payload.labels.map((label) => ({
         ...label,
-        top: (label.y - payload.top) / scale - 2,
-        height: Math.max(18, label.height / scale + 4),
+        top: (label.y - payload.top) / scale - 3,
+        height: Math.max(22, label.height / scale + 6),
       })),
     );
   }

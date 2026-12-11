@@ -60,6 +60,9 @@ pub struct Label {
     pub text: String,
     /// "price", "unknown" (no price), "pending" (prices still loading).
     pub kind: String,
+    /// The price as amounts with their currency icons, for the page (passed through as it is).
+    #[serde(default)]
+    pub parts: serde_json::Value,
 }
 
 struct Inner {

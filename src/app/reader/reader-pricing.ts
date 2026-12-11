@@ -2,10 +2,10 @@ import { effect, type Injector, signal, untracked } from '@angular/core';
 import { listen } from '@tauri-apps/api/event';
 import { GEM_NS_NAMES, ITEM_BY_TRANSLATED, ITEM_NS_NAMES, UNIQUE_NS_NAMES, type BaseType } from '@/assets/data';
 import { READER_LINES_EVENT } from '../constants';
-import { currencyRates, ninjaLeague, requestNinjaPrices } from '../core/currency-rates';
-import { formatValue, lookupPrice, ninjaTypesFor, priceOf, queryId } from '../core/ninja-prices';
+import { currencyIcon, currencyName, currencyRates, ninjaLeague, requestNinjaPrices } from '../core/currency-rates';
+import { type CurrencyValue, currencyTag, formatAmount, formatValue, lookupPrice, ninjaTypesFor, priceOf, queryId } from '../core/ninja-prices';
 import { gameDataLanguage } from '../game-data';
-import { host, type ReaderLabel } from '../host';
+import { host, type ReaderLabel, type ReaderPricePart } from '../host';
 import { testReport } from '../test-fixtures';
 import { matchRows, NameMatcher, type NameEntry, type PricedRow, type ReaderLine } from './reader-rows';
 
@@ -32,6 +32,12 @@ function matcherFor(lang: string): NameMatcher {
   return matcher.matcher;
 }
 
+/** An amount with the game's icon of its currency. */
+function part(value: CurrencyValue): ReaderPricePart {
+  const tag = currencyTag(value.currency);
+  return { amount: formatAmount(value.min), currency: currencyName(tag) ?? tag, icon: currencyIcon(tag) };
+}
+
 /** A row's price label: the stack's price, and each one's when there are several. */
 export function rowLabel(row: PricedRow): ReaderLabel {
   const { y, height } = row.line;
@@ -46,9 +52,11 @@ export function rowLabel(row: PricedRow): ReaderLabel {
     const loading = !!ninjaLeague() && !currencyRates.error() && (!rates || types.some((type) => !settled(type)));
     return { y, height, text: loading && types.length ? '…' : '?', kind: loading && types.length ? 'pending' : 'unknown' };
   }
-  const total = formatValue(priceOf(price.primaryValue * row.quantity, rates, row.item.refName).value);
-  const each = row.quantity > 1 ? ` (${formatValue(priceOf(price.primaryValue, rates, row.item.refName).value)})` : '';
-  return { y, height, text: total + each, kind: 'price' };
+  const total = priceOf(price.primaryValue * row.quantity, rates, row.item.refName).value;
+  const one = priceOf(price.primaryValue, rates, row.item.refName).value;
+  const each = row.quantity > 1 ? ` (${formatValue(one)})` : '';
+  const parts = [part(total), ...(row.quantity > 1 ? [{ ...part(one), each: true }] : [])];
+  return { y, height, text: formatValue(total) + each, kind: 'price', parts };
 }
 
 /**
@@ -63,9 +71,10 @@ export function installPriceReader(injector: Injector, dataReady: () => Promise<
     } catch {
       return;
     }
+    const started = performance.now();
     const lang = gameDataLanguage() ?? 'en';
     const found = matchRows(payload.lines, matcherFor(lang));
-    testReport(`[test] reader rows: ${found.map((row) => `${row.quantity}x ${row.item.name}`).join(' | ') || 'none'}`);
+    testReport(`[test] reader rows (${Math.round(performance.now() - started)} ms): ${found.map((row) => `${row.quantity}x ${row.item.name}`).join(' | ') || 'none'}`);
     rows.set(found);
     requestNinjaPrices(found.map((row) => queryId({ ns: row.item.ns, name: row.item.refName })));
   });

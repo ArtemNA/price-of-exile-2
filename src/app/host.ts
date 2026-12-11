@@ -101,6 +101,16 @@ export interface ReaderLabel {
   height: number;
   text: string;
   kind: 'price' | 'unknown' | 'pending';
+  /** The price as amounts with the currency's icon: the stack's, then each one's (several only). */
+  parts?: ReaderPricePart[];
+}
+
+/** An amount of a currency, shown with the game's icon of it (its trade id when there is none). */
+export interface ReaderPricePart {
+  amount: string;
+  currency: string;
+  icon?: string;
+  each?: boolean;
 }
 
 /** The rune overlay's state, as the host keeps it (`runes.rs`). */

@@ -845,7 +845,7 @@ if ([X.H]::RegisterHotKey([IntPtr]::Zero, 1, $MODS, $F20)) { Start-Sleep -Second
   $n = LogCount
   Send @("hotkey $($keys.reader)")
   $read = WaitLog 'Price reader: \d+ lines read' 8000 $n
-  $rows = WaitLog '\[test\] reader rows: ' 8000 $n
+  $rows = WaitLog '\[test\] reader rows' 8000 $n
   Start-Sleep -Milliseconds 2500
   $rd = ReaderWin
   Check 'reader: OCR reads the panel picture' ($null -ne $read) "$($read.Line)"
