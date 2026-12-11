@@ -95,6 +95,14 @@ export interface CopyKeysStatus {
   changed: boolean;
 }
 
+/** A price beside a row of the Expedition panel: its top and height in screen pixels. */
+export interface ReaderLabel {
+  y: number;
+  height: number;
+  text: string;
+  kind: 'price' | 'unknown' | 'pending';
+}
+
 /** The rune overlay's state, as the host keeps it (`runes.rs`). */
 export interface RunesState {
   enabled: boolean;
@@ -153,6 +161,11 @@ export const host = {
   runesResetPosition: () => invoke<void>('runes_reset_position'),
   /** Drags the overlay by CSS pixels; returns its new place as a share of the game window. */
   runesDrag: (dx: number, dy: number) => invoke<[number, number] | null>('runes_drag', { dx, dy }),
+  /** The price reader: the game language for the OCR and the panel's place (null: the default). */
+  readerSetConfig: (lang: string, region: [number, number, number, number] | null) => invoke<void>('reader_set_config', { lang, region }),
+  /** Prices to show beside the panel's rows (from the popup page). */
+  readerShow: (labels: ReaderLabel[]) => invoke<void>('reader_show', { labels }),
+  readerHide: () => invoke<void>('reader_hide'),
   /** The host took the keyboard back (popup hidden, game clicked). */
   popupLostKeyboard: () => (popupHasKeyboard = false),
 };

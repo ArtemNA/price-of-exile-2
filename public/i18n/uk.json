@@ -824,6 +824,8 @@
     "{0} first if it carries over, else last; no {0}: {1} first.": "{0} першою, якщо переходить далі, інакше останньою; без {0}: першою {1}.",
     "Repeats do not stack.": "Повтори не складаються.",
     "skip": "не брати",
-    "{0} and any other rune": "{0} та будь-яка інша руна"
+    "{0} and any other rune": "{0} та будь-яка інша руна",
+    "Expedition price reader": "Ціни експедиції (OCR)",
+    "Prices beside the rows of the Runeshape Combinations panel; again to hide them": "Ціни біля рядків панелі «Рунотворчі комбінації»; ще раз — сховати"
   }
 }

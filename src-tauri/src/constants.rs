@@ -103,6 +103,15 @@ pub const RUNES_MOVE_EXTRA_LOGICAL: f64 = 34.0;
 pub const RUNES_MARGIN_LOGICAL: f64 = 24.0;
 pub const RUNES_TOP_RATIO: f64 = 0.5;
 
+/// The Expedition price reader (`reader.rs`): its window of prices, built on the first read; where
+/// the "Runeshape Combinations" panel stands (left, top, right, bottom: left and right as shares of
+/// the game height from its left edge, top and bottom as shares of its height; measured on 16:9
+/// pictures of the panel); how much the picture is enlarged before the OCR; the price column's width.
+pub const READER_WINDOW: &str = "reader";
+pub const READER_REGION: [f64; 4] = [0.03, 0.09, 0.56, 0.70];
+pub const READER_SCALE: u32 = 3;
+pub const READER_LABEL_WIDTH_LOGICAL: f64 = 190.0;
+
 /// Window labels, as declared in `tauri.conf.json`.
 pub const MAIN_WINDOW: &str = "main";
 pub const POPUP_WINDOW: &str = "popup";

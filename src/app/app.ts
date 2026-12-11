@@ -4,6 +4,7 @@ import { SettingsWindow } from './settings/settings-window';
 import { PopupWindow } from './popup-window/popup-window';
 import { ToastWindow } from './toast-window/toast-window';
 import { RunesWindow } from './runes/runes-window';
+import { ReaderWindow } from './reader/reader-window';
 import { interfaceLanguage, loadUiLanguage, tr } from './core/i18n';
 import { host } from './host';
 import { poeWebApi } from '@/web/Config';
@@ -14,7 +15,7 @@ import { installTestHooks } from './test-hooks';
 /** Every Tauri window but the built-in browser loads the same app; the window label picks the view. */
 @Component({
   selector: 'app-root',
-  imports: [SettingsWindow, PopupWindow, ToastWindow, RunesWindow],
+  imports: [SettingsWindow, PopupWindow, ToastWindow, RunesWindow, ReaderWindow],
   template: `
     @if (label === 'popup') {
       <app-popup-window />
@@ -24,6 +25,10 @@ import { installTestHooks } from './test-hooks';
       <!-- Its own chunk: only the rune overlay window loads it. -->
       @defer (on immediate) {
         <app-runes-window />
+      }
+    } @else if (label === 'reader') {
+      @defer (on immediate) {
+        <app-reader-window />
       }
     } @else {
       <app-settings-window />
@@ -35,7 +40,7 @@ export class App {
 
   constructor() {
     void installTestHooks();
-    const overlay = this.label === 'popup' || this.label === 'toast' || this.label === 'runes';
+    const overlay = ['popup', 'toast', 'runes', 'reader'].includes(this.label);
     if (overlay) {
       document.documentElement.classList.add('popup');
     }
@@ -61,6 +66,10 @@ export class App {
       // The host keeps no settings: it gets the rune overlay's place from here.
       effect(() => {
         void host.runesSetPosition(settings().runes.position);
+      });
+      // The price reader reads the panel in the game language.
+      effect(() => {
+        void host.readerSetConfig(settings().language, null);
       });
     }
   }

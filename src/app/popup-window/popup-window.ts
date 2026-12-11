@@ -23,6 +23,7 @@ import { identifiedVariants, identifyAs, needsIdentification } from '../price-ch
 import { UnidentifiedPicker } from '../price-check/unidentified-picker';
 import type { BaseType } from '@/assets/data';
 import { ItemView, lacksModDetails, toItemView } from './item-view';
+import { installPriceReader } from '../reader/reader-pricing';
 
 /** The popup: price check (title bar with league and divine rates, filters, listings), item check or map check. */
 @Component({
@@ -120,6 +121,7 @@ export class PopupWindow {
     });
     void this.leagues.load();
     effect(() => trackCurrencyRates(settings().leagueId));
+    installPriceReader(this.injector, () => dataReady.then(() => undefined));
 
     const unlisten = listen<ItemTextEvent>('item-text', async ({ payload }) => {
       host.popupLostKeyboard(); // a new check: the popup was hidden or never had it

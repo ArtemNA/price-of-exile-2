@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Expedition price reader: Alt+X (Settings → Hotkeys) over the "Runeshape Combinations" panel reads its rows with the OCR built into Windows and shows each row's poe.ninja price beside it (the stack and each one), in a click-through column right of the panel; Alt+X again, or leaving the game, hides it. One picture per press, nothing runs in the background. English first; a Russian game needs Windows' Russian OCR language. The game in exclusive fullscreen cannot be read.
 - Expedition rune overlay: Alt+R (Settings → Hotkeys) shows the order to take the remnant runes in (Opulent, Power, Death, Bond, Rebirth, Time) with when in the chain to take each (Opulent's hatched end: only when it does not carry over) and which to skip (Oath and any other rune), in a small see-through window over the game. Clicks pass through it; it shows only while the game is in front and hides while the price check covers it. It stands at the game's right edge; Settings → Overlay moves it (drag it, then Done), puts it back and sets how see-through it is. Rune names follow the game language.
 - Mods whose wording the 2026-12-11 game update changed are read again (50 in English, 25 in Russian, such as "Hits with this Weapon Penetrate #% Fire Resistance", "#% chance to inflict Bleeding on Hit", "#% increased Pin Duration"); they search the same trade stats as before.
 

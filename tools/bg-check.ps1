@@ -69,7 +69,7 @@ $trigger = Join-Path $work 'trigger.txt'
 $itemFile = Join-Path $root 'scripts\fake-game-item.txt'
 $game = 'PoE Fake Game'
 # Ctrl+Alt+Shift + F20/F21/F22: keys no user presses, so the test instance may register them.
-$keys = @{ price = 'Ctrl+Alt+Shift+F20'; item = 'Ctrl+Alt+Shift+F21'; settings = 'Ctrl+Alt+Shift+F22'; runes = 'Ctrl+Alt+Shift+F23' }
+$keys = @{ price = 'Ctrl+Alt+Shift+F20'; item = 'Ctrl+Alt+Shift+F21'; settings = 'Ctrl+Alt+Shift+F22'; runes = 'Ctrl+Alt+Shift+F23'; reader = 'Ctrl+Alt+Shift+F24' }
 $F20 = 0x83; $MODS = 0x4007 # MOD_NOREPEAT | ALT | CTRL | SHIFT
 
 $results = New-Object System.Collections.Generic.List[object]
@@ -176,7 +176,7 @@ try {
   # registered (not F13-F24).
   $json = if ($backup) { $backup | ConvertFrom-Json } else { [pscustomobject]@{ settings = [pscustomobject]@{} } }
   $hk = [ordered]@{ 'price-check' = $keys.price; 'item-check' = $keys.item; wiki = $null; poedb = $null; 'craft-of-exile' = $null
-    'stash-search' = $null; 'stash-panel' = $null; browser = $null; settings = $keys.settings; runes = $keys.runes }
+    'stash-search' = $null; 'stash-panel' = $null; browser = $null; settings = $keys.settings; runes = $keys.runes; 'price-reader' = $keys.reader }
   $json.settings | Add-Member -Force -NotePropertyName hotkeys -NotePropertyValue ([pscustomobject]$hk)
   if ($Theme) { $json.settings | Add-Member -Force -NotePropertyName theme -NotePropertyValue $Theme } else { $json.settings.PSObject.Properties.Remove('theme') }
   if ($Position) { $json.settings | Add-Member -Force -NotePropertyName popupPosition -NotePropertyValue $Position }
@@ -821,6 +821,47 @@ if ([X.H]::RegisterHotKey([IntPtr]::Zero, 1, $MODS, $F20)) { Start-Sleep -Second
     $off = WaitLog 'Rune overlay off' 3000 $n
     Start-Sleep -Milliseconds 800
     Check 'runes: hotkey again destroys the window' ($null -ne $off -and $null -eq (RunesWin)) "$($off.Line)"
+  }
+
+  # 15. The price reader: a picture of the Runeshape Combinations panel (drawn here, standing for the
+  # game window) goes through the Windows OCR; the popup page matches the rows to items and the
+  # reader window shows a label beside each, right of the panel; the hotkey again hides it.
+  $panel = Join-Path $work 'reader-panel.png'
+  $gr = WinRect $gameWin.Hwnd; $gcr = New-Object BgCheck.Win+RECT; [void][BgCheck.Win]::GetClientRect($gameWin.Hwnd, [ref]$gcr)
+  $pw = $gcr.R; $ph = $gcr.B
+  $bmp = New-Object Drawing.Bitmap $pw, $ph; $g = [Drawing.Graphics]::FromImage($bmp)
+  $g.TextRenderingHint = [Drawing.Text.TextRenderingHint]::AntiAlias
+  $g.Clear([Drawing.Color]::FromArgb(24, 22, 20))
+  $g.FillRectangle((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(205, 190, 160))), [int](0.04 * $ph), [int](0.1 * $ph), [int](0.5 * $ph), [int](0.55 * $ph))
+  $font = New-Object Drawing.Font 'Georgia', ([single](0.019 * $ph)); $ink = New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(40, 30, 20))
+  $right = New-Object Drawing.StringFormat; $right.Alignment = [Drawing.StringAlignment]::Far
+  $rowsDrawn = @("3x Gemcutter's Prism", '2x Orb of Augmentation', "1x Lesser Jeweller's Orb", 'Uncut Spirit Gem')
+  for ($i = 0; $i -lt $rowsDrawn.Count; $i++) {
+    $g.DrawString($rowsDrawn[$i], $font, $ink, (New-Object Drawing.RectangleF ([single](0.06 * $ph)), ([single]((0.14 + 0.05 * $i) * $ph)), ([single](0.46 * $ph)), ([single](0.04 * $ph))), $right)
+  }
+  $g.Dispose(); $bmp.Save($panel, [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+  function ReaderWin { Windows | Where-Object { $_.Title -like 'Price of Exile 2*price reader' } | Select-Object -First 1 }
+  Send @("front $game", 'popup-hide', "reader-image $panel"); Start-Sleep -Milliseconds 400
+  $n = LogCount
+  Send @("hotkey $($keys.reader)")
+  $read = WaitLog 'Price reader: \d+ lines read' 8000 $n
+  $rows = WaitLog '\[test\] reader rows: ' 8000 $n
+  Start-Sleep -Milliseconds 2500
+  $rd = ReaderWin
+  Check 'reader: OCR reads the panel picture' ($null -ne $read) "$($read.Line)"
+  Check 'reader: the four rows matched to items' ($rows.Line -match "3x Gemcutter's Prism \| 2x Orb of Augmentation \| 1x Lesser Jeweller's Orb \| 1x Uncut Spirit Gem$") "$($rows.Line)"
+  Check 'reader: prices shown right of the panel, click-through' ($rd.Visible -and (ClickThrough $rd.Hwnd) -and (WinRect $rd.Hwnd).L -ge $gr.L + [int](0.5 * $ph)) "window $((WinRect $rd.Hwnd).L)..$((WinRect $rd.Hwnd).R)"
+  if ($rd) {
+    $n = LogCount
+    Send @('text reader [data-test=reader-label]')
+    $labels = (WaitLog '\[test\] text \[data-test=reader-label\]: ' 3000 $n).Line
+    Check 'reader: one label per row' (@(($labels -split ': ', 2)[1] -split ' \| ').Count -eq 4) "$labels"
+    $p = Shot $rd.Hwnd "$shotPrefix-reader"; Write-Host "  $p"
+    $n = LogCount
+    Send @("hotkey $($keys.reader)")
+    $hid = WaitLog 'Price reader: hidden' 3000 $n
+    Start-Sleep -Milliseconds 400
+    Check 'reader: the hotkey again hides the prices' ($null -ne $hid -and -not [BgCheck.Win]::IsWindowVisible($rd.Hwnd))
   }
 
   # The user may switch windows meanwhile: what matters is that none of ours came to the front.

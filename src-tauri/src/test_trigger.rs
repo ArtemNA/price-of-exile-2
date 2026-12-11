@@ -36,6 +36,8 @@
 //!   runes-place <x> <y>         the rune overlay's place as the settings keep it (a share of the game
 //!                               window, `none`: the default place), as a drag would leave it
 //!   popup-hide                  the popup hides as its close button hides it
+//!   reader-image <path>         the price reader reads this picture (standing for the game window's
+//!                               client area) instead of the screen
 //!   backdrop <window> <file>    the page draws this picture (a `data:` URL in the file) under itself,
 //!                               where a real game would show through its transparent parts (screenshots)
 //! Each command is logged as "[test] <command>".
@@ -118,6 +120,7 @@ fn run(app: &AppHandle, line: &str) -> Result<(), String> {
             crate::runes::set_position(app, position);
         }
         "popup-hide" => crate::popup::hide(app, false),
+        "reader-image" => crate::reader::set_test_image(arg.into()),
         "backdrop" => {
             let (window, path) = arg.split_once(' ').ok_or("expected: <window> <file>")?;
             let url = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;

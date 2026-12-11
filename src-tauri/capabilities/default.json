@@ -6,7 +6,8 @@
     "main",
     "popup",
     "toast",
-    "runes"
+    "runes",
+    "reader"
   ],
   "permissions": [
     "core:default",

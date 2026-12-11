@@ -69,6 +69,7 @@ const HOTKEYS: Array<{ action: HotkeyAction; label: string; hint: string }> = [
   { action: 'browser', label: 'Built-in browser', hint: 'Shows pathofexile.com; pressed again in the browser, back to the game' },
   { action: 'settings', label: 'Open settings', hint: 'This window, from the game' },
   { action: 'runes', label: 'Rune overlay', hint: 'Expedition rune order over the game, on and off' },
+  { action: 'price-reader', label: 'Expedition price reader', hint: 'Prices beside the rows of the Runeshape Combinations panel; again to hide them' },
 ];
 
 /** How the copy keys' source reads after the keys ("Ctrl + Alt + C — from the game's settings"). */

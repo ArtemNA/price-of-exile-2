@@ -9,6 +9,7 @@ mod game_config;
 mod hotkeys;
 mod platform;
 mod popup;
+mod reader;
 mod runes;
 mod stash;
 mod state;
@@ -92,6 +93,9 @@ pub(crate) fn on_foreground(app: &AppHandle, info: ForegroundInfo) {
     hotkeys::sync_game_hotkeys(app);
     if !is_game && state.popup_visible() && !state.keep_popup_on_blur {
         popup::hide(app, false);
+    }
+    if !is_game && reader::shown() {
+        reader::hide(app);
     }
     runes::sync(app);
 }
@@ -303,6 +307,29 @@ fn runes_drag(app: AppHandle, dx: f64, dy: f64) -> Option<(f64, f64)> {
     runes::drag(&app, dx, dy)
 }
 
+/// The price reader: the game language and the panel's place (None: the default one).
+#[tauri::command]
+fn reader_set_config(lang: String, region: Option<[f64; 4]>) {
+    reader::set_config(lang, region);
+}
+
+/// The popup page priced the lines read: show them beside the panel's rows.
+/// Async: building the reader window on the main thread would wait on itself.
+#[tauri::command]
+async fn reader_show(app: AppHandle, labels: Vec<reader::Label>) -> Result<(), String> {
+    reader::show_labels(&app, labels)
+}
+
+#[tauri::command]
+fn reader_labels() -> Option<serde_json::Value> {
+    reader::last_labels()
+}
+
+#[tauri::command]
+fn reader_hide(app: AppHandle) {
+    reader::hide(&app);
+}
+
 /// Exiled Exchange 2's settings file (`%APPDATA%\exiled-exchange-2\apt-data\config.json`), for the
 /// "Import from Exiled Exchange 2" buttons; None when EE2 is not installed. Only read, never written.
 #[tauri::command]
@@ -461,7 +488,11 @@ pub fn run() {
             runes_set_moving,
             runes_set_position,
             runes_reset_position,
-            runes_drag
+            runes_drag,
+            reader_set_config,
+            reader_show,
+            reader_labels,
+            reader_hide
         ])
         .setup(|app| {
             let identifier = &app.config().identifier;
