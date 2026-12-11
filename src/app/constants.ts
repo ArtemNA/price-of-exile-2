@@ -474,7 +474,7 @@ export const DEV_IDENTIFIER_SUFFIX = '.dev';
 export const DEFAULT_GAME_TITLE = 'Path of Exile 2';
 
 /** What a hotkey does: open a check of the hovered item, or act on it without the popup. */
-export const HOTKEY_ACTIONS = ['price-check', 'item-check', 'wiki', 'poedb', 'craft-of-exile', 'stash-search', 'stash-panel', 'browser', 'settings'] as const;
+export const HOTKEY_ACTIONS = ['price-check', 'item-check', 'wiki', 'poedb', 'craft-of-exile', 'stash-search', 'stash-panel', 'browser', 'settings', 'runes'] as const;
 export type HotkeyAction = (typeof HOTKEY_ACTIONS)[number];
 
 /** Hotkeys in `tauri-plugin-global-shortcut` format (modifiers + `KeyboardEvent.code`); null = none. */
@@ -494,7 +494,17 @@ export const DEFAULT_HOTKEYS: Record<HotkeyAction, string | null> = {
   browser: null,
   /** Opens the settings window from the game: APT and EE2 open their overlay with Shift+Space. */
   settings: 'Shift+Space',
+  /** The Expedition rune overlay on and off. */
+  runes: 'Alt+KeyR',
 };
+
+/** Rune overlay background: how opaque its panel is (the text stays opaque). */
+export const RUNES_OPACITY_DEFAULT = 0.7;
+export const RUNES_OPACITY_MIN = 0.3;
+/** Host event: the rune overlay was turned on or off, or entered or left move mode. */
+export const RUNES_STATE_EVENT = 'runes-state';
+/** Window label of the rune overlay (built by the host when turned on). */
+export const RUNES_WINDOW_LABEL = 'runes';
 
 /** Stash search presets (EE2 `WidgetStashSearch.vue defaultInstances`). */
 export const DEFAULT_STASH_SEARCH = [

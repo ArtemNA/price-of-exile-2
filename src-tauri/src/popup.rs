@@ -504,6 +504,7 @@ pub fn show(app: &AppHandle, game: Rect, cursor: Point, target: CheckTarget) {
         scale,
     );
     state.set_popup_visible(true);
+    crate::runes::sync(app);
     platform::set_escape_enabled(true);
     platform::set_click_watch_enabled(true);
     platform::set_move_watch(state.game_hwnd());
@@ -552,6 +553,7 @@ pub fn fit(app: &AppHandle, asked: CheckTarget, width: f64, height: f64) -> &'st
         ),
         scale,
     );
+    crate::runes::sync(app);
     side(game, cursor, target, centred)
 }
 
@@ -575,6 +577,7 @@ pub fn hide(app: &AppHandle, return_focus: bool) {
     // focused text field let the Windows text input host grab the foreground instead.
     platform::hide(state.popup_hwnd());
     state.set_popup_visible(false);
+    crate::runes::sync(app);
     release_focus(app, return_focus);
 }
 

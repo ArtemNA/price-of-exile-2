@@ -51,6 +51,7 @@ Add-Type -Name Win -Namespace BgCheck -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
 [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+[DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int index);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
 public delegate bool EnumProc(IntPtr h, IntPtr l);
 [DllImport("user32.dll")] public static extern bool EnumDesktopWindows(IntPtr desk, EnumProc fn, IntPtr l);
@@ -68,7 +69,7 @@ $trigger = Join-Path $work 'trigger.txt'
 $itemFile = Join-Path $root 'scripts\fake-game-item.txt'
 $game = 'PoE Fake Game'
 # Ctrl+Alt+Shift + F20/F21/F22: keys no user presses, so the test instance may register them.
-$keys = @{ price = 'Ctrl+Alt+Shift+F20'; item = 'Ctrl+Alt+Shift+F21'; settings = 'Ctrl+Alt+Shift+F22' }
+$keys = @{ price = 'Ctrl+Alt+Shift+F20'; item = 'Ctrl+Alt+Shift+F21'; settings = 'Ctrl+Alt+Shift+F22'; runes = 'Ctrl+Alt+Shift+F23' }
 $F20 = 0x83; $MODS = 0x4007 # MOD_NOREPEAT | ALT | CTRL | SHIFT
 
 $results = New-Object System.Collections.Generic.List[object]
@@ -175,7 +176,7 @@ try {
   # registered (not F13-F24).
   $json = if ($backup) { $backup | ConvertFrom-Json } else { [pscustomobject]@{ settings = [pscustomobject]@{} } }
   $hk = [ordered]@{ 'price-check' = $keys.price; 'item-check' = $keys.item; wiki = $null; poedb = $null; 'craft-of-exile' = $null
-    'stash-search' = $null; 'stash-panel' = $null; browser = $null; settings = $keys.settings }
+    'stash-search' = $null; 'stash-panel' = $null; browser = $null; settings = $keys.settings; runes = $keys.runes }
   $json.settings | Add-Member -Force -NotePropertyName hotkeys -NotePropertyValue ([pscustomobject]$hk)
   if ($Theme) { $json.settings | Add-Member -Force -NotePropertyName theme -NotePropertyValue $Theme } else { $json.settings.PSObject.Properties.Remove('theme') }
   if ($Position) { $json.settings | Add-Member -Force -NotePropertyName popupPosition -NotePropertyValue $Position }
@@ -747,6 +748,79 @@ if ([X.H]::RegisterHotKey([IntPtr]::Zero, 1, $MODS, $F20)) { Start-Sleep -Second
     Send @("cursor $([int](($wr.L + 3 * $wr.R) / 4)) $([int](($wr.T + $wr.B) / 2))")
     Flash 'sockets editor, on the right' $bow $editorButton
     Send @('click main [data-test=position-center]'); Start-Sleep -Milliseconds 500
+  }
+
+  # 14. The rune overlay: the hotkey turns it on (the window is built then) and off (destroyed); it
+  # stands at the game's right edge, takes no clicks, hides with the game out of front and under the
+  # popup; move mode shows it anyway, takes clicks and is taller; "Default place" puts it back.
+  function RunesWin { Windows | Where-Object { $_.Title -like 'Price of Exile 2*runes' } | Select-Object -First 1 }
+  function WinRect([IntPtr]$H) { $r = New-Object BgCheck.Win+RECT; [void][BgCheck.Win]::GetWindowRect($H, [ref]$r); $r }
+  function ClickThrough([IntPtr]$H) { ([BgCheck.Win]::GetWindowLong($H, -20) -band 0x20) -ne 0 } # GWL_EXSTYLE, WS_EX_TRANSPARENT
+  Send @("front $game", 'popup-hide', 'runes-place none'); Start-Sleep -Milliseconds 500
+  Check 'runes: no overlay window before the hotkey' ($null -eq (RunesWin))
+  $n = LogCount
+  Send @("hotkey $($keys.runes)")
+  $on = WaitLog 'Rune overlay on' 3000 $n
+  Start-Sleep -Milliseconds 2500
+  $rw = RunesWin
+  Check 'runes: hotkey shows the overlay' ($null -ne $on -and $rw.Visible) "$($on.Line)"
+  if ($rw) {
+    $gr = WinRect $gameWin.Hwnd; $rr = WinRect $rw.Hwnd
+    Check 'runes: at the right edge of the game' ($rr.R -le $gr.R -and $rr.L -gt ($gr.L + $gr.R) / 2 -and $rr.T -ge $gr.T -and $rr.B -le $gr.B) "game $($gr.L)..$($gr.R) x $($gr.T)..$($gr.B), runes $($rr.L)..$($rr.R) x $($rr.T)..$($rr.B)"
+    Check 'runes: clicks pass through' (ClickThrough $rw.Hwnd)
+    $n = LogCount
+    Send @('text runes [data-test=rune-name]')
+    $names = (WaitLog '\[test\] text \[data-test=rune-name\]: ' 3000 $n).Line
+    Check 'runes: six runes in order' ($names -match 'Opulent \| Power \| Death \| Bond \| Rebirth \| Time$' -or $names -match 'Богатства \| Силы \| Смерти \| Связи \| Перерождения \| Времени$') "$names"
+    $n = LogCount
+    Send @('text runes [data-test=rune-skip]')
+    $skipRow = (WaitLog '\[test\] text \[data-test=rune-skip\]: ' 3000 $n).Line
+    Check 'runes: a last row says to skip Oath and any other rune' ($skipRow -match '(Oath|Клятвы) ') "$skipRow"
+    $n = LogCount
+    Send @('fits runes [data-test=runes] span')
+    $fits = (WaitLog '\[test\] fits \[data-test=runes\] span: ' 3000 $n).Line
+    Check 'runes: everything fits in the window' ($fits -match ': (yes|ok|true)') "$fits"
+    $n = LogCount
+    Send @('rect runes [data-slot=fallback]')
+    $hatch = (WaitLog '\[test\] rect \[data-slot=fallback\]: ' 3000 $n).Line
+    Check 'runes: one fallback place, hatched (Opulent last)' ($hatch -match ': \d+ \d+ \d+ \d+$') "$hatch"
+    $p = Shot $rw.Hwnd "$shotPrefix-runes"; Write-Host "  $p"
+    Send @('front none'); Start-Sleep -Milliseconds 600
+    $hiddenAway = -not [BgCheck.Win]::IsWindowVisible($rw.Hwnd)
+    Send @("front $game"); Start-Sleep -Milliseconds 600
+    Check 'runes: hidden while the game is not in front, back with it' ($hiddenAway -and [BgCheck.Win]::IsWindowVisible($rw.Hwnd)) "hidden away: $hiddenAway"
+    # Centred price check: the overlay at the right edge stays; dragged under the popup, it hides.
+    Send @("item $itemFile", "hotkey $($keys.price)"); Start-Sleep -Milliseconds 1800
+    $popupWin = Windows | Where-Object { $_.Title -like 'Price of Exile 2*popup' } | Select-Object -First 1
+    $pr = WinRect $popupWin.Hwnd; $gr = WinRect $gameWin.Hwnd; $rr = WinRect $rw.Hwnd
+    # The popup window (with the transparent room beside the column) may reach the right edge in
+    # a small game: then the overlay must hide, else stay.
+    $overlap = $pr.L -lt $rr.R -and $rr.L -lt $pr.R -and $pr.T -lt $rr.B -and $rr.T -lt $pr.B
+    $besideOk = [BgCheck.Win]::IsWindowVisible($rw.Hwnd) -eq (-not $overlap)
+    $cx = (($pr.L + $pr.R) / 2 - $gr.L) / ($gr.R - $gr.L); $cy = (($pr.T + $pr.B) / 2 - $gr.T) / ($gr.B - $gr.T)
+    Send @("runes-place $([math]::Round($cx - 0.05, 3).ToString([Globalization.CultureInfo]::InvariantCulture)) $([math]::Round($cy - 0.05, 3).ToString([Globalization.CultureInfo]::InvariantCulture))"); Start-Sleep -Milliseconds 600
+    $underHidden = -not [BgCheck.Win]::IsWindowVisible($rw.Hwnd)
+    Send @('popup-hide'); Start-Sleep -Milliseconds 600
+    Check 'runes: hides exactly while the popup covers it, back when it closes' ($besideOk -and $underHidden -and [BgCheck.Win]::IsWindowVisible($rw.Hwnd)) "popup $($pr.L)..$($pr.R), overlap at the default place: $overlap, as expected: $besideOk, under hidden: $underHidden"
+    # Move mode from the settings: shown with the settings in front, takes clicks, taller.
+    $h0 = (WinRect $rw.Hwnd).B - (WinRect $rw.Hwnd).T
+    Send @('front none', 'click main [data-test=section-overlay]'); Start-Sleep -Milliseconds 500
+    Send @('click main [data-test=runes-move]'); Start-Sleep -Milliseconds 900
+    $h1 = (WinRect $rw.Hwnd).B - (WinRect $rw.Hwnd).T
+    Check 'runes: move mode shows it, takes clicks, taller' ([BgCheck.Win]::IsWindowVisible($rw.Hwnd) -and -not (ClickThrough $rw.Hwnd) -and $h1 -gt $h0) "height $h0 -> $h1"
+    $p = Shot $rw.Hwnd "$shotPrefix-runes-move"; Write-Host "  $p"
+    Send @('click runes [data-test=runes-reset]'); Start-Sleep -Milliseconds 700
+    $rr = WinRect $rw.Hwnd; $gr = WinRect $gameWin.Hwnd
+    $saved = ([IO.File]::ReadAllText($settingsFile) | ConvertFrom-Json).settings.runes
+    Check 'runes: Default place puts it back at the right edge' ($rr.L -gt ($gr.L + $gr.R) / 2 -and $null -eq $saved.position) "runes $($rr.L)..$($rr.R), saved $($saved | ConvertTo-Json -Compress)"
+    Send @('click runes [data-test=runes-done]'); Start-Sleep -Milliseconds 700
+    Check 'runes: Done leaves move mode, hidden with the game out of front' ((ClickThrough $rw.Hwnd) -and -not [BgCheck.Win]::IsWindowVisible($rw.Hwnd))
+    Send @("front $game"); Start-Sleep -Milliseconds 400
+    $n = LogCount
+    Send @("hotkey $($keys.runes)")
+    $off = WaitLog 'Rune overlay off' 3000 $n
+    Start-Sleep -Milliseconds 800
+    Check 'runes: hotkey again destroys the window' ($null -ne $off -and $null -eq (RunesWin)) "$($off.Line)"
   }
 
   # The user may switch windows meanwhile: what matters is that none of ours came to the front.

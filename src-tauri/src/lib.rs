@@ -9,6 +9,7 @@ mod game_config;
 mod hotkeys;
 mod platform;
 mod popup;
+mod runes;
 mod stash;
 mod state;
 mod test_trigger;
@@ -92,6 +93,7 @@ pub(crate) fn on_foreground(app: &AppHandle, info: ForegroundInfo) {
     if !is_game && state.popup_visible() && !state.keep_popup_on_blur {
         popup::hide(app, false);
     }
+    runes::sync(app);
 }
 
 /// Whether the game state the app keeps no longer matches the window in front, i.e. a
@@ -267,6 +269,40 @@ fn fit_popup(app: AppHandle, target: hotkeys::CheckTarget, width: f64, height: f
     popup::fit(&app, target, width, height)
 }
 
+/// The rune overlay: on or off, and move mode (`runes.rs`).
+#[tauri::command]
+fn runes_state() -> runes::RunesState {
+    runes::state()
+}
+
+/// Async: a sync command runs on the main thread, where building the window would wait on itself.
+#[tauri::command]
+async fn runes_set_enabled(app: AppHandle, enabled: bool) {
+    runes::set_enabled(&app, enabled);
+}
+
+#[tauri::command]
+async fn runes_set_moving(app: AppHandle, moving: bool) {
+    runes::set_moving(&app, moving);
+}
+
+/// The place the settings keep, as a share of the game window; None: the default place.
+#[tauri::command]
+fn runes_set_position(app: AppHandle, position: Option<(f64, f64)>) {
+    runes::set_position(&app, position);
+}
+
+#[tauri::command]
+fn runes_reset_position(app: AppHandle) {
+    runes::reset_position(&app);
+}
+
+/// The overlay page drags itself by (dx, dy) CSS pixels; returns its new place for the settings.
+#[tauri::command]
+fn runes_drag(app: AppHandle, dx: f64, dy: f64) -> Option<(f64, f64)> {
+    runes::drag(&app, dx, dy)
+}
+
 /// Exiled Exchange 2's settings file (`%APPDATA%\exiled-exchange-2\apt-data\config.json`), for the
 /// "Import from Exiled Exchange 2" buttons; None when EE2 is not installed. Only read, never written.
 #[tauri::command]
@@ -419,7 +455,13 @@ pub fn run() {
             popup_focus_input,
             popup_release_focus,
             stash_search,
-            fit_popup
+            fit_popup,
+            runes_state,
+            runes_set_enabled,
+            runes_set_moving,
+            runes_set_position,
+            runes_reset_position,
+            runes_drag
         ])
         .setup(|app| {
             let identifier = &app.config().identifier;
