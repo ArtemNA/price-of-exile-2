@@ -18,6 +18,8 @@ import {
   POE_INTL_WEB_API,
   PopupPosition,
   releaseUrl,
+  RUNES_OPACITY_MIN,
+  RUNES_STATE_EVENT,
   SEARCH_STAT_RANGE_MAX,
   STASH_SEARCH_MAX_LENGTH,
   UI_LANGS,
@@ -27,7 +29,7 @@ import { TrErrorPipe, TrPipe, tr } from '../core/i18n';
 import { Leagues } from '../core/leagues';
 import { type ChatCommand, isFirstStart, type PriceCheckSettings, settings, type StashSearchGroup, updateSettings } from '../core/settings';
 import { updates } from '../core/updates';
-import { CopyKeysSource, CopyKeysStatus, ForegroundEvent, host, hostConfig } from '../host';
+import { CopyKeysSource, CopyKeysStatus, ForegroundEvent, host, hostConfig, type RunesState } from '../host';
 import { MapModsEditor } from '../map-check/map-mods-editor';
 import { ee2MapCheck, ee2StashGroups, parseEe2Config } from './ee2-import';
 import { hotkeyConflicts } from './hotkey';
@@ -66,6 +68,7 @@ const HOTKEYS: Array<{ action: HotkeyAction; label: string; hint: string }> = [
   { action: 'stash-panel', label: 'Stash search presets', hint: 'Buttons with your stash searches, between the stash and the inventory' },
   { action: 'browser', label: 'Built-in browser', hint: 'Shows pathofexile.com; pressed again in the browser, back to the game' },
   { action: 'settings', label: 'Open settings', hint: 'This window, from the game' },
+  { action: 'runes', label: 'Rune overlay', hint: 'Expedition rune order over the game, on and off' },
 ];
 
 /** How the copy keys' source reads after the keys ("Ctrl + Alt + C — from the game's settings"). */
@@ -235,6 +238,34 @@ export class SettingsWindow {
 
   protected setStartMessage(startMessage: boolean): void {
     updateSettings({ startMessage });
+  }
+
+  /** The rune overlay as the host has it (on, move mode); the hotkey changes it too. */
+  protected readonly runes = signal<RunesState>({ enabled: false, moving: false });
+  protected readonly runesOpacityMin = RUNES_OPACITY_MIN;
+
+  private readonly runesListener = (() => {
+    void host.runesState().then((state) => this.runes.set(state), () => undefined);
+    const unlisten = listen<RunesState>(RUNES_STATE_EVENT, ({ payload }) => this.runes.set(payload));
+    inject(DestroyRef).onDestroy(() => void unlisten.then((stop) => stop()));
+    return true;
+  })();
+
+  protected setRunesEnabled(enabled: boolean): void {
+    void host.runesSetEnabled(enabled);
+  }
+
+  protected setRunesMoving(moving: boolean): void {
+    void host.runesSetMoving(moving);
+  }
+
+  protected resetRunesPosition(): void {
+    updateSettings({ runes: { ...settings().runes, position: null } });
+    void host.runesResetPosition();
+  }
+
+  protected setRunesOpacity(opacity: number): void {
+    updateSettings({ runes: { ...settings().runes, opacity } });
   }
 
   /** The themes built in; the choice shows only when there is more than ours. */

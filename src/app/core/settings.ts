@@ -32,7 +32,17 @@ import {
   SETTINGS_VERSION,
   THEME_RESET_VERSION,
   MAIN_WINDOW_LABEL,
+  RUNES_OPACITY_DEFAULT,
+  RUNES_OPACITY_MIN,
 } from '../constants';
+
+/** The Expedition rune overlay: where the user dragged it and how opaque its background is. */
+export interface RunesSettings {
+  /** Left and top as a share of the game window (0..1); null = the default place at the right edge. */
+  position: [number, number] | null;
+  /** Background opacity, RUNES_OPACITY_MIN..1. */
+  opacity: number;
+}
 
 /** Price check options the user can change (APT `PriceCheckWidget`, the subset ported so far). */
 export interface PriceCheckSettings {
@@ -94,6 +104,7 @@ export interface Settings {
   priceCheck: PriceCheckSettings;
   /** Map check profile and marked map mods (APT `ItemCheckWidget.maps`). */
   mapCheck: MapCheckConfig;
+  runes: RunesSettings;
 }
 
 export function defaultSettings(): Settings {
@@ -133,6 +144,7 @@ export function defaultSettings(): Settings {
       listingCard,
     },
     mapCheck: DEFAULT_MAP_CHECK,
+    runes: { position: null, opacity: RUNES_OPACITY_DEFAULT },
   };
 }
 
@@ -177,6 +189,7 @@ export function upgradeSettings(raw: unknown): Settings {
     commands: Array.isArray(stored.commands) ? stored.commands.filter(isChatCommand) : defaults.commands,
     stashSearch: poe1 ? upgradeStashSearch(withValidEntries(stashSearch)) : withValidEntries(stashSearch),
     priceCheck: { ...defaults.priceCheck, ...priceCheck },
+    runes: upgradeRunes(stored.runes),
     mapCheck: poe1 ? upgradeMapCheck(mapCheck) : version < 4 ? withDefaultMarks(mapCheck, DEFAULT_MAP_MARKS.ru) : mapCheck,
   };
 }
@@ -193,6 +206,15 @@ function upgradeHotkeys(stored: unknown, defaults: Record<HotkeyAction, string |
     if (typeof value === 'string' || value === null) hotkeys[action] = value;
   }
   return hotkeys;
+}
+
+/** Rune overlay settings the app can use; anything else falls back to the defaults. */
+function upgradeRunes(stored: unknown): RunesSettings {
+  const raw = (stored && typeof stored === 'object' ? stored : {}) as Partial<Record<keyof RunesSettings, unknown>>;
+  const share = (value: unknown) => typeof value === 'number' && value >= 0 && value <= 1;
+  const position = Array.isArray(raw.position) && raw.position.length === 2 && raw.position.every(share) ? (raw.position as [number, number]) : null;
+  const opacity = typeof raw.opacity === 'number' && raw.opacity >= RUNES_OPACITY_MIN && raw.opacity <= 1 ? raw.opacity : RUNES_OPACITY_DEFAULT;
+  return { position, opacity };
 }
 
 const isHotkey = (value: unknown): value is string | null | undefined => value == null || typeof value === 'string';

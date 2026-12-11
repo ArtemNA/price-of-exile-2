@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Expedition rune overlay: Alt+R (Settings → Hotkeys) shows the order to take the remnant runes in (Opulent, Power, Death, Bond, Rebirth, Time) with when in the chain to take each (Opulent's hatched end: only when it does not carry over) and which to skip (Oath and any other rune), in a small see-through window over the game. Clicks pass through it; it shows only while the game is in front and hides while the price check covers it. It stands at the game's right edge; Settings → Overlay moves it (drag it, then Done), puts it back and sets how see-through it is. Rune names follow the game language.
+
 ## v0.0.7
 
 - Map check settings: two buttons, "Without warning or deadly" and "Without deadly", put a stash search into the "Map rolling" group that dims every waystone with a mod marked in the current profile and keeps the others lit (one pair of entries per profile, named once in your interface language and updated on each click). Built from the game's own text in the game's language; a search longer than the game takes (250 characters) is not written, mark fewer mods.

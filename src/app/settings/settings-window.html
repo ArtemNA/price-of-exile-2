@@ -155,6 +155,29 @@
               <span class="flex flex-col"><span class="text-bright">{{ 'Show a message when the overlay starts' | tr }}</span>
                 <span class="text-[12px] text-muted">{{ 'A few seconds in the corner of the screen: the overlay runs, its hotkeys, where the settings are.' | tr }}</span></span>
             </label>
+
+            <div class="flex flex-col gap-1.5" data-test="runes-settings">
+              <span class="text-bright">{{ 'Expedition rune overlay' | tr }}</span>
+              <label class="flex items-center gap-2.5">
+                <input type="checkbox" class="accent-gold" data-test="runes-enabled" [checked]="runes().enabled"
+                  (change)="setRunesEnabled($any($event.target).checked)" />
+                <span>{{ 'Show over the game' | tr }}</span>
+              </label>
+              <div class="flex flex-wrap items-center gap-1">
+                <button class="h-8 border px-3" data-test="runes-move"
+                  [class]="runes().moving ? 'border-gold bg-selected text-gold-soft' : 'border-line-strong bg-raised hover:border-gold'"
+                  [attr.aria-pressed]="runes().moving" (click)="setRunesMoving(!runes().moving)">{{ (runes().moving ? 'Done moving' : 'Move') | tr }}</button>
+                <button class="h-8 border border-line-strong bg-raised px-3 hover:border-gold disabled:opacity-50" data-test="runes-reset-settings"
+                  [disabled]="!settings().runes.position" (click)="resetRunesPosition()">{{ 'Default place' | tr }}</button>
+              </div>
+              <label class="flex items-center gap-2.5">
+                <span class="w-40">{{ 'Background opacity' | tr }}</span>
+                <input type="range" class="accent-gold" data-test="runes-opacity" [min]="runesOpacityMin" max="1" step="0.05"
+                  [value]="settings().runes.opacity" (input)="setRunesOpacity(+$any($event.target).value)" />
+                <span class="w-10 tabular-nums text-muted">{{ (settings().runes.opacity * 100).toFixed(0) }} %</span>
+              </label>
+              <span class="text-[12px] text-muted">{{ 'The order to take the remnant runes in. Clicks pass through it into the game; it hides while the price check covers its place. Move: drag it, then Done.' | tr }}</span>
+            </div>
           </div>
         }
 

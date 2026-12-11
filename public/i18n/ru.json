@@ -806,6 +806,24 @@
     "Updated in \"{0}\" as \"{1}\":": "Обновлено в «{0}» как «{1}»:",
     "Added to \"{0}\" as \"{1}\":": "Добавлено в «{0}» как «{1}»:",
     "Not in the regex (no token: wording no longer in the game, or nothing unique in it): {0}": "Не вошли в регекс (нет токена: формулировки больше нет в игре или в ней нет ничего уникального): {0}",
-    "Cannot load the regex generator: {0}": "Не удалось загрузить генератор регекса: {0}"
+    "Cannot load the regex generator: {0}": "Не удалось загрузить генератор регекса: {0}",
+    "Rune overlay": "Оверлей рун",
+    "Expedition rune order over the game, on and off": "Порядок рун экспедиции поверх игры, включить и выключить",
+    "Expedition rune overlay": "Оверлей рун экспедиции",
+    "Show over the game": "Показывать поверх игры",
+    "Done moving": "Готово",
+    "Move": "Переместить",
+    "Default place": "На место",
+    "Background opacity": "Непрозрачность фона",
+    "The order to take the remnant runes in. Clicks pass through it into the game; it hides while the price check covers its place. Move: drag it, then Done.": "Порядок, в котором брать руны остатков. Клики проходят сквозь него в игру; он прячется, пока прайс-чек закрывает его место. Переместить: перетащите, затем «Готово».",
+    "Runes": "Руны",
+    "drag me": "тяните",
+    "START": "НАЧАЛО",
+    "END": "КОНЕЦ",
+    "Done": "Готово",
+    "{0} first if it carries over, else last; no {0}: {1} first.": "{0} первой, если переходит дальше, иначе последней; без {0}: первой {1}.",
+    "Repeats do not stack.": "Повторы не складываются.",
+    "skip": "не брать",
+    "{0} and any other rune": "{0} и любая другая руна"
   }
 }

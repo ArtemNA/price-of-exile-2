@@ -95,6 +95,12 @@ export interface CopyKeysStatus {
   changed: boolean;
 }
 
+/** The rune overlay's state, as the host keeps it (`runes.rs`). */
+export interface RunesState {
+  enabled: boolean;
+  moving: boolean;
+}
+
 /** The corner message: the start message, or a new version found (being installed or not). */
 export type ToastMessage = { kind: 'start' } | { kind: 'update'; version: string; installing: boolean };
 
@@ -138,6 +144,15 @@ export const host = {
   isPortable: () => invoke<boolean>('is_portable'),
   /** Shows the built-in browser (pathofexile.com), on `url` if given. */
   browserOpen: (url?: string) => invoke<void>('browser_open', { url: url ?? null }),
+  /** The rune overlay: on or off, and move mode. */
+  runesState: () => invoke<RunesState>('runes_state'),
+  runesSetEnabled: (enabled: boolean) => invoke<void>('runes_set_enabled', { enabled }),
+  runesSetMoving: (moving: boolean) => invoke<void>('runes_set_moving', { moving }),
+  /** Where the settings keep it, as a share of the game window; null = the default place. */
+  runesSetPosition: (position: [number, number] | null) => invoke<void>('runes_set_position', { position }),
+  runesResetPosition: () => invoke<void>('runes_reset_position'),
+  /** Drags the overlay by CSS pixels; returns its new place as a share of the game window. */
+  runesDrag: (dx: number, dy: number) => invoke<[number, number] | null>('runes_drag', { dx, dy }),
   /** The host took the keyboard back (popup hidden, game clicked). */
   popupLostKeyboard: () => (popupHasKeyboard = false),
 };

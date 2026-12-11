@@ -14,7 +14,7 @@ use crate::chat::{self, ChatCommand};
 use crate::constants::{COPY_RELEASE_DELAY, ITEM_FIRST_LINES, MAIN_WINDOW, POPUP_WINDOW};
 use crate::platform::{self, KeyAction, Point, Rect, vk};
 use crate::state::AppState;
-use crate::{browser, clipboard, log_to_ui, popup, stash, tray};
+use crate::{browser, clipboard, log_to_ui, popup, runes, stash, tray};
 
 /// What a hotkey does with the hovered item.
 /// Declaration order is the priority when two actions share a hotkey.
@@ -37,6 +37,8 @@ pub enum HotkeyAction {
     Browser,
     /// Open the settings window (APT and EE2 open their overlay with Shift+Space); copies nothing.
     Settings,
+    /// Turn the Expedition rune overlay on or off; copies nothing.
+    Runes,
 }
 
 impl HotkeyAction {
@@ -221,6 +223,7 @@ pub fn on_hotkey(app: &AppHandle, shortcut: &Shortcut) {
     std::thread::spawn(move || match binding {
         Binding::Item(HotkeyAction::StashPanel) => open_stash_panel(&app),
         Binding::Item(HotkeyAction::Settings) => tray::show_settings(&app),
+        Binding::Item(HotkeyAction::Runes) => runes::toggle(&app),
         Binding::Item(HotkeyAction::Browser) => {
             let game = app.state::<AppState>().game_hwnd();
             if let Err(e) = browser::toggle(&app, game) {

@@ -92,6 +92,17 @@ pub const TOAST_MESSAGE_EVENT: &str = "toast-message";
 pub const TOAST_WAIT: Duration = Duration::from_secs(5);
 pub const TOAST_WAIT_STEP: Duration = Duration::from_millis(50);
 
+/// The Expedition rune tier overlay (`runes.rs`): built when it is turned on, destroyed when
+/// turned off, so it costs nothing while off. Size in logical pixels; in move mode it is taller by
+/// the row of buttons. By default it stands at the game's right edge, this share of the game
+/// height below its top (the price reader of the Expedition panel goes to the left).
+pub const RUNES_WINDOW: &str = "runes";
+pub const RUNES_WIDTH_LOGICAL: f64 = 236.0;
+pub const RUNES_HEIGHT_LOGICAL: f64 = 240.0;
+pub const RUNES_MOVE_EXTRA_LOGICAL: f64 = 34.0;
+pub const RUNES_MARGIN_LOGICAL: f64 = 24.0;
+pub const RUNES_TOP_RATIO: f64 = 0.5;
+
 /// Window labels, as declared in `tauri.conf.json`.
 pub const MAIN_WINDOW: &str = "main";
 pub const POPUP_WINDOW: &str = "popup";
