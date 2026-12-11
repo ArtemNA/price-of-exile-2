@@ -40,9 +40,10 @@ export function rowLabel(row: PricedRow): ReaderLabel {
   const price = lookupPrice(currencyRates.prices(), query);
   const rates = currencyRates.rates();
   if (!price || !types.includes(price.type) || !rates) {
-    // No league picked: no prices will come, so no "…" that never ends.
+    // No league, or poe.ninja has no rates for it (a league just started): no prices will come, so
+    // no "…" that never ends.
     const settled = (type: string) => ['loaded', 'error'].includes(currencyRates.states().get(type) ?? '');
-    const loading = !!ninjaLeague() && (!rates || types.some((type) => !settled(type)));
+    const loading = !!ninjaLeague() && !currencyRates.error() && (!rates || types.some((type) => !settled(type)));
     return { y, height, text: loading && types.length ? '…' : '?', kind: loading && types.length ? 'pending' : 'unknown' };
   }
   const total = formatValue(priceOf(price.primaryValue * row.quantity, rates, row.item.refName).value);
@@ -77,6 +78,10 @@ export function installPriceReader(injector: Injector, dataReady: () => Promise<
       currencyRates.rates();
       currencyRates.states();
       const labels = untracked(() => shown.map(rowLabel));
+      testReport(
+        `[test] reader prices: league ${ninjaLeague() ?? 'none'}, rates ${currencyRates.rates() ? 'yes' : 'no'}${currencyRates.error() ? ` (${currencyRates.error()})` : ''}, ` +
+          `types ${[...currencyRates.states()].map(([type, state]) => `${type}=${state}`).join(' ') || 'none'}: ${labels.map((label) => label.text).join(' | ')}`,
+      );
       requestNinjaPrices(shown.map((row) => queryId({ ns: row.item.ns, name: row.item.refName })));
       void host.readerShow(labels);
     },

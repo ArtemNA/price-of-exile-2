@@ -36,6 +36,8 @@
 //!   runes-place <x> <y>         the rune overlay's place as the settings keep it (a share of the game
 //!                               window, `none`: the default place), as a drag would leave it
 //!   popup-hide                  the popup hides as its close button hides it
+//!   ninja-league <window> <league>  that page takes poe.ninja prices of this league (a league the
+//!                               game's list no longer has), for screenshots with prices
 //!   reader-image <path>         the price reader reads this picture (standing for the game window's
 //!                               client area) instead of the screen
 //!   backdrop <window> <file>    the page draws this picture (a `data:` URL in the file) under itself,
@@ -97,7 +99,7 @@ fn run(app: &AppHandle, line: &str) -> Result<(), String> {
             let shortcut = Shortcut::from_str(arg).map_err(|e| e.to_string())?;
             hotkeys::on_hotkey(app, &shortcut);
         }
-        "click" | "text" | "rect" | "hover" | "hover-shift" | "unhover" | "value" | "focus" | "erase" | "blur" | "press" | "selection" | "type" | "key" | "update" | "fits" | "track" => {
+        "click" | "text" | "rect" | "hover" | "hover-shift" | "unhover" | "value" | "focus" | "erase" | "blur" | "press" | "selection" | "type" | "key" | "update" | "fits" | "track" | "ninja-league" => {
             let (window, selector) = arg.split_once(' ').ok_or("expected: <window> <argument>")?;
             let event = format!("test-{command}");
             app.emit_to(window, &event, selector).map_err(|e| e.to_string())?;

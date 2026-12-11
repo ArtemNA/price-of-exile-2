@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { setTestUpdate } from './core/updates';
+import { trackCurrencyRates } from './core/currency-rates';
 import { setTestLog, setTestTrade } from './test-fixtures';
 
 /**
@@ -115,6 +116,11 @@ export async function installTestHooks(): Promise<void> {
   await current.listen<string>('test-hover-shift', ({ payload }) => hoverShift(payload));
   await current.listen<string>('test-unhover', ({ payload }) => unhover(payload));
   // The game's picture under the page, for screenshots of a theme with transparent parts.
+  // poe.ninja prices of another league than the settings' (screenshots while a new league has none).
+  await current.listen<string>('test-ninja-league', ({ payload }) => {
+    trackCurrencyRates(payload);
+    void log(`[test] ninja league ${payload}`);
+  });
   await current.listen<string>('test-backdrop', ({ payload }) => {
     document.documentElement.style.background = payload ? `url("${payload}") 0 0 / 100% 100% no-repeat` : '';
     void log(payload ? '[test] backdrop drawn' : '[test] backdrop removed');
