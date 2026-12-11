@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Mods whose wording the 2026-12-11 game update changed are read again (50 in English, 25 in Russian, such as "Hits with this Weapon Penetrate #% Fire Resistance", "#% chance to inflict Bleeding on Hit", "#% increased Pin Duration"); they search the same trade stats as before.
+
 ## v0.0.7
 
 - Map check settings: two buttons, "Without warning or deadly" and "Without deadly", put a stash search into the "Map rolling" group that dims every waystone with a mod marked in the current profile and keeps the others lit (one pair of entries per profile, named once in your interface language and updated on each click). Built from the game's own text in the game's language; a search longer than the game takes (250 characters) is not written, mark fewer mods.
