@@ -1,0 +1,52 @@
+# Draft for price-of-exile-2/.github/workflows/last-release.yml: the last release of the separate PoE 2 app.
+# It publishes the joint app's installer, signed with THIS repository's key, so installed copies of
+# Price of Exile 2 take it as an ordinary update. Nothing is built here.
+# Run it by hand after the joint app's release is out: Actions -> Last release -> version, e.g. 1.0.0.
+name: Last release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of the joint app (its release v<version> in ArtemNA/price-of-exile is out)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: The joint installer, signed for Price of Exile 2
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+          VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Not a version: $env:VERSION" }
+          $current = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          # The updater takes only a higher version.
+          if ([version]$env:VERSION -le [version]$current) { throw "$env:VERSION is not above $current" }
+          $tag = "v$env:VERSION"; $joint = 'ArtemNA/price-of-exile'
+          New-Item -ItemType Directory joint | Out-Null
+          gh release download $tag --repo $joint --dir joint --pattern '*-setup.exe' --pattern SHA256SUMS.txt
+          $setup = @(Get-ChildItem joint/*-setup.exe); if ($setup.Count -ne 1) { throw "Expected one installer, found $($setup.Count)" }
+          $setup = $setup[0]; $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          if (-not (Select-String -Path joint/SHA256SUMS.txt -SimpleMatch "$hash  $($setup.Name)" -Quiet)) { throw "The installer does not match SHA256SUMS.txt: $hash" }
+          npx tauri signer sign --app-version $env:VERSION $setup.FullName
+          $signature = (Get-Content "$($setup.FullName).sig" -Raw).Trim()
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$($setup.Name)"
+          @{ version = $env:VERSION; notes = "https://github.com/$joint/releases/tag/$tag"; pub_date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+             platforms = @{ 'windows-x86_64' = @{ signature = $signature; url = $url } } } | ConvertTo-Json -Depth 4 | Out-File -Encoding utf8NoBOM joint/latest.json
+          "Price of Exile 2 is now part of [Price of Exile](https://github.com/$joint/releases/tag/$tag), one app for both games. The installed version updates to it by itself and keeps your settings; the portable version: download the new one there." | Out-File -Encoding utf8 joint/notes.md
+          # A draft until every file is up: a published release is "latest" at once, and latest.json must be there then.
+          gh release create $tag $setup.FullName joint/latest.json joint/SHA256SUMS.txt --title "Price of Exile $tag" --notes-file joint/notes.md --draft --target $env:GITHUB_SHA
+          gh release edit $tag --draft=false
